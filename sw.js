@@ -1,7 +1,7 @@
 // Offline cache. The page and settings are network-first so updates arrive at once;
 // history data, the OCR engine and icons are cache-first. Supabase and Telegram are never cached.
-const V = "sb-weekly-review-v1";
-const SHELL = ["./", "en", "boot.js", "config.js", "manifest.webmanifest", "app.1b45172c5f.bin", "shell.7dec26a1b0.js", "app-en.264961268a.bin", "shell-en.ffa98ac393.js", "lib/supabase.js", "lib/fonts/inter.css", "icons/icon-192.png", "icons/icon-512.png"];
+const V = "sb-demo-wheel-v1";
+const SHELL = ["./", "en", "boot.js", "config.js", "manifest.webmanifest", "app.1b45172c5f.bin", "shell.8dec26a2c1.js", "app-en.264961268a.bin", "shell-en.ffa98ac393.js", "lib/supabase.js", "lib/fonts/inter.css", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("sb-") && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));

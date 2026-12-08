@@ -1,0 +1,67 @@
+{
+  "name": "МосМесто — аренда помещений в Москве",
+  "short_name": "МосМесто",
+  "description": "Единый сервис бронирования помещений в Москве: офисы, склады, залы. Цифровой ключ, поиск рядом, работа без интернета.",
+  "lang": "ru",
+  "start_url": "app.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "categories": [
+    "business",
+    "productivity",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "teal-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "teal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Карта рядом",
+      "url": "app.html#near",
+      "icons": [
+        {
+          "src": "teal-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Мои брони",
+      "url": "app.html#books",
+      "icons": [
+        {
+          "src": "teal-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Цифровой ключ",
+      "url": "app.html#key",
+      "icons": [
+        {
+          "src": "teal-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "id": "./app.html"
+}

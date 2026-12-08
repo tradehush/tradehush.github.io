@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ru.mosmesto.app",
+      "sha256_cert_fingerprints": [
+        "39:5B:B9:F9:FF:A9:BC:38:6F:BF:E0:C2:69:AC:F1:D7:DB:A1:AA:F1:1B:D0:0E:CE:E0:C2:AC:6A:AC:93:85:4D"
+      ]
+    }
+  }
+]

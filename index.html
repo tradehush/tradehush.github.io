@@ -881,6 +881,9 @@ table.trades tbody tr:hover td { background: rgba(255, 255, 255, .02) }
 .nav-b[data-nav="strat"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1.5'/%3E%3C/svg%3E"); --ic-c: #F2C230 }
 .nav-b[data-nav="journal"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/%3E%3Cpath d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/%3E%3C/svg%3E"); --ic-c: #6E9BFF }
 .nav-b[data-nav="chart"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5v4'/%3E%3Crect x='7' y='9' width='4' height='6' rx='1'/%3E%3Cpath d='M9 15v2'/%3E%3Cpath d='M17 3v2'/%3E%3Crect x='15' y='5' width='4' height='8' rx='1'/%3E%3Cpath d='M17 13v3'/%3E%3C/svg%3E"); --ic-c: #2BB3A3 }
+.nav-b[data-nav="wheel"]::before { box-sizing: border-box; border: 1px solid #e8ba47; border-radius: 50%; background: conic-gradient(#e8ba47 0 30%, transparent 30% 100%); -webkit-mask: none; mask: none }
+.nav-b[data-nav="wheel"] > .nav-short { display: none }
+@media (max-width: 920px) { .nav-b[data-nav="wheel"] > .nav-full { display: none } .nav-b[data-nav="wheel"] > .nav-short { display: inline } }
 .nav-b[data-nav="trade"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E"); --ic-c: #33C27F }
 .nav-b[data-nav="analysis"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E"); --ic-c: #FF7AB6 }
 .nav-b[data-nav="traders"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E") }
@@ -1099,5 +1102,5 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--accent) }
   </main>
 </div>
 
-<script src="shell.8dec26a2c1.js"></script>
+<script src="shell.8dec26a3d2.js"></script>
 </html>

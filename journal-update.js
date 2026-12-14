@@ -294,6 +294,65 @@
     };
   }
 
+  function patchDemoTradingView(code) {
+    const chart = /async function trChartMount\(\)\s*\{/;
+    const toolbar = /<div class="seg" role="group" aria-label="[^"]+"><button\b[^>]*data-tr="view"[^>]*data-k="up"[^>]*>[^<]+<\/button><button\b[^>]*data-tr="view"[^>]*data-k="tv"[^>]*>TradingView<\/button><\/div>/;
+    if (!chart.test(code) || !toolbar.test(code)) {
+      console.warn("TradeHush: the demo chart update could not be applied.");
+      return code;
+    }
+
+    const effectiveChart = '(TR.demo ? "tv" : TR.view)';
+    return code.replace(/TR\.view\s*(===|!==)\s*(["'](?:up|tv)["'])/g, (match, operator, view) =>
+      `${effectiveChart} ${operator} ${view}`)
+      .replace(toolbar, original => '${TR.demo ? `<span class="tr-chart-provider">TradingView</span>` : `' + original + '`}')
+      .replace(/<p class="hint">\$\{\(TR\.demo \? "tv" : TR\.view\) === ["']up["'] \? \(TR\.demo[^]*?<\/p>/,
+        original => '${TR.demo ? `<p class="hint">${window.TradeHushJournal.demoChartNote} <a data-demo-tv-link href="${esc(tvLink(tvSymbol(TR.sym)))}" target="_blank" rel="noopener">${window.TradeHushJournal.openTradingView}</a></p>` : `' + original + '`}')
+      .replace(/<button\b[^>]*data-tr="pick"[^>]*>[^<]*<\/button>/g,
+        original => '${TR.demo ? "" : `' + original + '`}')
+      .replace(/if \(a === ["']view["']\) \{ TR\.view = k;/,
+        'if (a === "view") { if (TR.demo) return; TR.view = k;')
+      .replace(/if \(ch\) trChartDrag\(ch\);/, 'if (ch && !TR.demo) trChartDrag(ch);')
+      .replace(/el\.innerHTML = `<div id="tvtrade" style="height:100%"><\/div>`;\s*try \{ await loadTv\(\); \} catch \(e\) \{ el\.textContent = e\.message; return; \}\s*if \(!\$\("#tvtrade"\)\) return;/, [
+        'const requestedSymbol = TR.sym;',
+        '    el.innerHTML = `<div id="tvtrade" style="height:100%"></div>`;',
+        '    const target = el.firstElementChild;',
+        '    const external = $("[data-demo-tv-link]");',
+        '    if (external) external.href = tvLink(tvSymbol(requestedSymbol));',
+        '    const chartIsCurrent = () => target.isConnected && el.firstElementChild === target && TR.sym === requestedSymbol;',
+        '    try { await loadTv(); } catch (e) {',
+        '      if (chartIsCurrent()) window.TradeHushJournal.showChartError(el, e, tvLink(tvSymbol(requestedSymbol)), trChartMount);',
+        '      return;',
+        '    }',
+        '    if (!chartIsCurrent()) return;',
+      ].join("\n"));
+  }
+
+  const demoChartNote = en
+    ? "Demo orders use Upscale quotes and may differ from the chart. Positions and orders are listed below."
+    : "Демо-ордера используют котировки Upscale. Они могут отличаться от цен на графике. Позиции и ордера показаны ниже.";
+  const openTradingView = en ? "Open in TradingView" : "Открыть в TradingView";
+
+  function showChartError(container, error, url, retry) {
+    const message = document.createElement("p");
+    message.className = "hint tr-chart-err";
+    message.setAttribute("role", "status");
+    message.textContent = error?.message || (en ? "TradingView did not load." : "График TradingView не загрузился.");
+    const link = document.createElement("a");
+    link.className = "linklike";
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = openTradingView;
+    const button = document.createElement("button");
+    button.className = "btn small";
+    button.type = "button";
+    button.textContent = en ? "Retry" : "Повторить";
+    button.addEventListener("click", retry);
+    message.append(" ", link, " ", button);
+    container.replaceChildren(message);
+  }
+
   // Insert the controls into the loaded app after its normal authorization and decryption.
   function applyTo(code) {
     const preset = /\b(?:var|const|let) LOOK_PRESETS\s*=\s*\{/;
@@ -367,7 +426,7 @@
       updated = updated.replace(upload, "const uploadTradePhotos = async files =>").replace(onPaste,
         "const phAdd = window.TradeHushJournal.guardPhotoUploads(m, uploadTradePhotos, phDiscard);\n  $&");
     }
-    return updated;
+    return patchDemoTradingView(updated);
   }
 
   function emptyJournalText() {
@@ -377,6 +436,6 @@
   window.TradeHushJournal = {
     redBlack, renderTradePicker, mountTradePicker, guardPhotoUploads, applyTo,
     filterRows, sourceRows, currentScope, chartScope, isDemo, renderFilters,
-    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters,
+    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, demoChartNote, showChartError, openTradingView,
   };
 })();

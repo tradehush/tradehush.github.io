@@ -205,3 +205,13 @@ button.review-shot { cursor: zoom-in }
 @media (max-width: 920px) {
   body.fab-on:has(.journal-tabs) .fab { display: none }
 }
+
+.tr-chart-provider {
+  align-self: center;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: .8125rem;
+}
+.tr-chart-err .btn { margin-inline-start: 4px }

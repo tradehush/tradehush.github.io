@@ -74,3 +74,20 @@ button.review-shot { cursor: zoom-in }
   .review-card { grid-template-columns: minmax(0, 1fr) }
   .review-info { gap: 14px }
 }
+
+[data-look-preset="redBlack"] .btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+[data-look-preset="redBlack"] .btn.primary:hover {
+  background: color-mix(in srgb, var(--accent) 86%, black);
+}
+[data-look-preset="redBlack"] .review-card {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 5%, var(--panel)), var(--panel) 64%);
+}
+[data-look-preset="redBlack"] .nav-b[data-nav="analysis"],
+[data-look-preset="redBlack"] .tab[data-k="emotions"],
+[data-look-preset="redBlack"] .sec-h h2[data-ico="heart"] {
+  --ic-c: var(--accent);
+}

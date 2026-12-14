@@ -26,6 +26,7 @@ function lookApply(l) {
   for (var k in v) st.setProperty("--" + k, v[k]);
   st.colorScheme = light ? "light" : "dark";
   d.setAttribute("data-pat", l.pat || "waves");
+  d.setAttribute("data-look-preset", l.preset || "classic");
   st.setProperty("--pat-o", String(Math.round((l.int == null ? 40 : l.int) * 1.2) / 1000));
   d.setAttribute("data-look", (light ? "light" : "dark") + bg + pn + ink + ac);
   var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", bg);

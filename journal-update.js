@@ -3,10 +3,10 @@
   const en = document.documentElement.lang === "en";
   const redBlack = {
     n: en ? "Red & Black" : "Красно-чёрная",
-    bg: "#09090B",
-    panel: "#181316",
-    ink: "#F6EDF0",
-    accent: "#C32642",
+    bg: "#090909",
+    panel: "#141414",
+    ink: "#F2F2F2",
+    accent: "#D51C16",
   };
   const labels = en ? {
     review: "Trade review", select: "Trade", long: "Long", short: "Short",
@@ -140,6 +140,8 @@
     const chart = /if\s*\(tab\s*===\s*["']chart["']\)\s*jMountChart\(\);/;
     let updated = code.replace(preset, "$&\n  redBlack: window.TradeHushJournal.redBlack,");
     if (updated === code) console.warn("TradeHush: appearance preset could not be added.");
+    const patternAttribute = /\bd\.setAttribute\(["']data-pat["'],\s*l\.pat\s*\|\|\s*["']waves["']\);/;
+    updated = updated.replace(patternAttribute, '$&\n  d.setAttribute("data-look-preset", l.preset || "classic");');
     const journal = updated.indexOf("function renderJournal(");
     if (journal < 0 || !kpis.test(updated.slice(journal)) || !chart.test(updated.slice(journal))) {
       console.warn("TradeHush: analysis trade picker could not be added.");

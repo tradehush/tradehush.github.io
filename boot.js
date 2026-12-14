@@ -2,6 +2,7 @@
   if (window.top !== window.self) { try { window.top.location = window.location.href; } catch (e) { document.documentElement.style.display = "none"; } } // never inside someone else's frame
 /* LOOK-APPLY */
 var LOOK_PRESETS = {
+  redBlack: window.TradeHushJournal?.redBlack,
   classic: { n: "Классика", bg: "#0B0B0C", panel: "#141415", ink: "#ECEAE4", accent: "#F2C230" },
   mono: { n: "Монохром", bg: "#000000", panel: "#0E0E0E", ink: "#EDEDED", accent: "#FFFFFF" },
   indigo: { n: "Индиго", bg: "#080B16", panel: "#10152A", ink: "#E6E8F2", accent: "#8B9BFF" },

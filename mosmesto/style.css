@@ -270,6 +270,8 @@ p { margin: 0 0 1em; }
 .slide .wrap { position: relative; z-index: 1; }
 .slide p { max-width: 560px; margin: 0 auto 30px; font-size: 18px; }
 .slider .arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; cursor: pointer; font-size: 22px; line-height: 1; }
+.slider .arrow { display: grid; place-items: center; padding: 0; }
+.slider .arrow svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .slider .arrow.prev { left: 16px; }
 .slider .arrow.next { right: 16px; }
 .slider .dots { position: absolute; bottom: 26px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 3; }

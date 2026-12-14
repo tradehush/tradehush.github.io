@@ -1,0 +1,91 @@
+.ms-choice {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--glass-line, #dedce6);
+  border-radius: 17px;
+  background: var(--surface, #fff);
+  color: var(--fg, #222);
+  box-shadow: 0 16px 48px rgb(9 8 19 / 24%);
+  font-family: inherit;
+  overflow: hidden;
+}
+.ms-choice[open] { display: flex; flex-direction: column; }
+.ms-choice::backdrop { background: transparent; }
+.ms-choice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 4px 8px 10px;
+}
+.ms-choice-head h2 { margin: 0; font-size: 15px; font-weight: 650; color: inherit; }
+.ms-choice-close {
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid var(--glass-line, #dedce6);
+  border-radius: 50%;
+  color: inherit;
+  background: var(--surface-2, #f3f1f7);
+  cursor: pointer;
+  font: inherit;
+  font-size: 23px;
+  line-height: 1;
+}
+.ms-choice-list { overflow: auto; overscroll-behavior: contain; }
+.ms-choice-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ms-choice-option:hover { background: var(--surface-2, #f3f1f7); }
+.ms-choice-option[aria-selected="true"] {
+  border-color: rgba(var(--acc-rgb, 123, 92, 245), .38);
+  background: rgba(var(--acc-rgb, 123, 92, 245), .13);
+  font-weight: 650;
+}
+.ms-choice-option[aria-selected="true"]::after {
+  content: "";
+  width: 11px;
+  height: 6px;
+  margin: 0 4px 4px 1px;
+  border: solid var(--acc, #7757e7);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+  flex: none;
+}
+.ms-choice-option:disabled { opacity: .48; cursor: default; }
+.ms-choice-option:focus-visible, .ms-choice-close:focus-visible {
+  outline: 2px solid var(--acc, #7757e7);
+  outline-offset: -2px;
+}
+.ms-choice-group { padding: 8px 10px 4px; color: var(--muted, #777); font-size: 13px; }
+@media (max-width: 700px), (pointer: coarse) {
+  .ms-choice {
+    inset: 0;
+    margin: auto;
+    width: min(84vw, 360px);
+    max-height: min(66dvh, 470px);
+    padding: 8px;
+    border-radius: 18px;
+  }
+  .ms-choice::backdrop { background: rgb(10 9 21 / 48%); }
+  .ms-choice-close { width: 36px; height: 36px; }
+  .ms-choice-option { min-height: 44px; }
+}

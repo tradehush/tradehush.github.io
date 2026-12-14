@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-map-default="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -454,9 +454,9 @@ textarea.fld{min-height:96px;resize:vertical}
 .qa .ic svg{width:21px;height:21px}
 .qa b{display:block;font-size:14.5px}.qa small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .qa button:active{transform:scale(.97)}
-.top .round.bk svg{transform:rotate(180deg)}
+
 #s-set .top{gap:12px;justify-content:flex-start}
-#s-set .top .round.bk{flex:none;width:44px;height:44px;margin:0}
+
 #s-set .top .brand{flex:none;margin:0}
 
 /* ======== v8: единый стиль ======== */
@@ -558,8 +558,8 @@ textarea.fld{min-height:96px;resize:vertical}
 .tinfo h3{font-size:16.5px}.tinfo p{color:var(--muted);font-size:14px;margin-top:4px;line-height:1.45}
 .abt{text-align:center;padding-top:6px}.abt .logo{display:block;width:72px;height:72px;margin:0 auto 12px;border-radius:22px;background:url(icon-round-256.png) center/cover;box-shadow:0 10px 26px rgba(60,144,230,.5)}
 .abt .meta{margin:8px 0}
-.round.bk{flex:none;width:44px;height:44px;margin:0}
-.top:has(.bk) .brand{flex:1}
+
+.top:has(.section-back) .brand{flex:1}
 .htitle em{white-space:nowrap}
 .catr,.rail{scroll-padding-left:18px}
 :root .hhero .round{background:rgba(8,20,32,.42)!important;color:#fff!important;border-color:rgba(255,255,255,.25)!important}
@@ -1512,7 +1512,7 @@ function rNear(){
   el.innerHTML='<div id="mapc"></div><div class="mtop"><div class="msearch">'+svg("map")+'<span id="mcount">Москва</span><small>МосМесто</small></div><div class="mchips">'+chips+'</div></div><div class="mnote" id="mnote">Подложка карты загружается из интернета. Без сети видны только метки.</div><button class="mfab" data-act="fit" aria-label="Показать все">'+svg("web")+'</button><button class="mfab acc" id="locb" data-act="locate" aria-label="Где я">'+svg("near")+'</button><div class="mcar" id="mcar"></div>';
   map=L.map("mapc",{zoomControl:false,tap:true,zoomSnap:.5,preferCanvas:true,fadeAnimation:false,markerZoomAnimation:false}).setView([55.751,37.618],10.5);
   map.attributionControl.setPrefix(false);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:1,referrerPolicy:"origin",attribution:"© OpenStreetMap"}).on("tileerror",function(){if(!tileWarned){tileWarned=true;var n=$("#mnote");if(n)n.classList.add("on")}}).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:1,referrerPolicy:"origin",attribution:"© OpenStreetMap"}).on("tileerror",function(event){event.tile.hidden=true;if(!tileWarned){tileWarned=true;var n=$("#mnote");if(n)n.classList.add("on")}}).addTo(map);
   mapPinLayer=MosMapPins.create(map,LISTINGS,{onSelect:function(l){select(l.id,false);itemSheet(l.id);}});
   $("#mcar").addEventListener("scroll",function(){clearTimeout(carTimer);carTimer=setTimeout(function(){var c=$("#mcar"),w=c.firstChild?c.firstChild.getBoundingClientRect().width+12:1,i=Math.round(c.scrollLeft/w);if(carList[i]&&carList[i].id!==sel)select(carList[i].id,true)},140)});
   setTimeout(fitAll,120)
@@ -1592,7 +1592,7 @@ function rMe(){
 function openSheet(h){var s=$("#sheet");s.innerHTML=h;s.scrollTop=0;s.classList.add("on");$("#dim").classList.add("on")}
 function closeSheet(){stopCompass();$("#sheet").classList.remove("on");$("#dim").classList.remove("on")}
 function galleryPhotos(id){return [1,2,3].map(function(n){return 'gallery-'+id+'-'+n+'.jpg'})}
-function galleryButtons(){return '<button type="button" class="gal-arrow gal-prev" data-gal-step="-1" aria-label="Предыдущая фотография">‹</button><button type="button" class="gal-arrow gal-next" data-gal-step="1" aria-label="Следующая фотография">›</button><span class="gal-count" aria-live="polite">1 / 3</span>'}
+function galleryButtons(){return '<button type="button" class="gal-arrow gal-prev" data-gal-step="-1" aria-label="Предыдущая фотография">'+svg("chev")+'</button><button type="button" class="gal-arrow gal-next" data-gal-step="1" aria-label="Следующая фотография">'+svg("chev")+'</button><span class="gal-count" aria-live="polite">1 / 3</span>'}
 function galleryTrack(l){return '<div class="gal-track" aria-label="Листайте фотографии пальцем" tabindex="0">'+galleryPhotos(l.id).map(function(src,i){return '<div class="gal-slide"><img class="gal-photo" loading="'+(i===0?"eager":"lazy")+'" decoding="async" src="'+src+'" alt="'+esc(l.title)+' — фото '+(i+1)+'" draggable="false"></div>'}).join('')+'</div>'}
 function galleryHtml(l,f){return '<div class="big item-gallery" data-gallery="'+l.id+'" data-gal-index="0">'+galleryTrack(l)+'<button class="gal-expand" type="button" data-gal-expand aria-label="Увеличить фотографию"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>'+galleryButtons()+'<button class="heart'+(f?" on":"")+'" data-fav="'+l.id+'" aria-label="В избранное">'+svg("heart")+'</button><div class="pp">'+money(l.price)+' <small>/ '+(l.unit==="час"?"час":"мес")+'</small></div></div><div class="gallery-caption"><span>Листайте фото пальцем</span><small>Изображения — визуализация</small></div>'}
 function updateGallery(el,i){el.dataset.galIndex=i;el.querySelector('.gal-count').textContent=(i+1)+' / 3';var images=el.querySelectorAll('.gal-photo');if(images[i])images[i].loading='eager';if(images[i+1])images[i+1].loading='eager';}
@@ -1624,7 +1624,7 @@ function doneBooks(){return books().filter(function(b){return b.total&&!b.cancel
 function busyDay(l,d){var t=new Date(d+"T00:00:00"),td=new Date();td.setHours(0,0,0,0);if(t<td)return true;if(hsh(l.id+d)%100<22)return true;
  return books().some(function(b){if(b.cancelled||b.itemId!==l.id||!b.start||SKIP===b.id)return false;var s=new Date(b.start),u=new Date(b.until);s.setHours(0,0,0,0);return t>=s&&t<=u})}
 function calHtml(m,sel,busyFn,dayAttr,monAttr,clickBusy){var y=m.getFullYear(),mo=m.getMonth(),off=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();
- var h='<div class="cal"><div class="calh"><button type="button" '+monAttr+'="-1" aria-label="Назад">‹</button><b>'+MN[mo]+" "+y+'</b><button type="button" '+monAttr+'="1" aria-label="Вперёд">›</button></div><div class="calg">'+["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(function(x){return '<i>'+x+'</i>'}).join("");
+ var h='<div class="cal"><div class="calh"><button type="button" '+monAttr+'="-1" aria-label="Предыдущий месяц">'+svg("chev")+'</button><b>'+MN[mo]+" "+y+'</b><button type="button" '+monAttr+'="1" aria-label="Следующий месяц">'+svg("chev")+'</button></div><div class="calg">'+["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(function(x){return '<i>'+x+'</i>'}).join("");
  for(var i=0;i<off;i++)h+='<span></span>';
  for(var d=1;d<=days;d++){var k=y+"-"+pad(mo+1)+"-"+pad(d),bz=busyFn(k);h+='<button type="button" class="cdy'+(bz?(clickBusy?" owb":" bz"):"")+(k===sel?" sel":"")+'" '+(bz&&!clickBusy?"disabled ":"")+dayAttr+'="'+k+'">'+d+'</button>'}
  return h+'</div><div class="calleg"><span><i class="f"></i>свободно</span><span><i class="b"></i>занято</span></div></div>'}
@@ -1744,8 +1744,8 @@ function routeOpen(id){var b=bookById(id),l=b&&item(b.itemId);if(!l||!l.lat){toa
   var d=km(P.lat,P.lng,l.lat,l.lng),car=Math.round(d*1.35/24*60+3),walk=Math.round(d*1.3/5*60);
   function info(c,w,dd,note){var x;if(x=$("#rt1"))x.textContent=c+" мин";if(x=$("#rt2"))x.textContent=w<90?w+" мин":(Math.round(w/6)/10)+" ч";if(x=$("#rt3"))x.textContent=dtxt(dd);if(x=$("#rnote")){var when=new Date(b.start||b.viewAt),lv=new Date(when.getTime()-(c+5)*60000);x.textContent=note+(when>new Date()?(lv<new Date()?" Выезжайте прямо сейчас, чтобы успеть к "+pad(when.getHours())+":"+pad(when.getMinutes())+".":" Выезжайте в "+pad(lv.getHours())+":"+pad(lv.getMinutes())+", чтобы успеть к "+pad(when.getHours())+":"+pad(when.getMinutes())+" (на машине)."):"")}}
   info(car,walk,d,"Время ориентировочное.");
-  var m=L.map("rmap",{zoomControl:false,attributionControl:false});T.map=m;
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,referrerPolicy:"origin"}).addTo(m);
+  var m=L.map("rmap",{zoomControl:false});T.map=m;
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,referrerPolicy:"origin",attribution:"© OpenStreetMap"}).on("tileerror",function(event){event.tile.hidden=true}).addTo(m);
   L.marker([P.lat,P.lng],{icon:L.divIcon({className:"",html:'<div class="me-dot"></div>',iconSize:[0,0]}),interactive:false}).addTo(m);
   L.marker([l.lat,l.lng],{icon:L.divIcon({className:"",html:'<div class="pin" style="--c:#2f8bff">Здесь</div>',iconSize:[0,0]}),interactive:false}).addTo(m);
   var line=L.polyline([[P.lat,P.lng],[l.lat,l.lng]],{color:"#2f8bff",weight:4,dashArray:"2 9",opacity:.9}).addTo(m);
@@ -2039,7 +2039,7 @@ function aiAsk(q){q=(q||"").trim();if(!q||aiBusy)return;aiAdd("user",esc(q));vib
  show(esc(a.text),[],250)}
 var AI_CHIPS=["Коворкинг на 10 человек","Офис на 10 человек у метро Чкаловская","Склад от 300 м² до 500 тыс","Студия подкастов у Маяковской","Помещение под кафе в центре","Провести презентацию на 20 человек"];
 function rAi(){var el=$("#s-ai");if(el.dataset.built===aiMode)return;el.dataset.built=aiMode;var support=aiMode==="support";
- el.innerHTML='<div class="aih">'+(support?'<button class="round bk" data-tab-go="me" aria-label="Назад">'+svg("chev")+'</button>':'')+'<div class="bot">'+svg("ai")+'</div><div><h2>'+(support?'AI-помощник':'Умный подбор')+'</h2><span class="aion">'+(support?'Персональная поддержка':'Подбор по вашей задаче')+'</span></div></div>'+
+ el.innerHTML='<div class="aih">'+(support?'<button type="button" class="round section-back" data-tab-go="me" aria-label="Назад">'+svg("chev")+'</button>':'')+'<div class="bot">'+svg("ai")+'</div><div><h2>'+(support?'AI-помощник':'Умный подбор')+'</h2><span class="aion">'+(support?'Персональная поддержка':'Подбор по вашей задаче')+'</span></div></div>'+
  (support?'':'<div class="aich">'+AI_CHIPS.map(function(c){return '<button class="chip" data-aiq="'+esc(c)+'">'+esc(c)+'</button>'}).join("")+'</div>')+
  '<div class="aichat" id="aichat" aria-live="polite"></div>'+
  '<form class="aif" id="aif"><input name="q" placeholder="'+(support?'Напишите ваш вопрос…':'Опишите, что ищете…')+'" autocomplete="off" enterkeyhint="send" aria-label="Сообщение"><button aria-label="Отправить">'+svg("send")+'</button></form>';
@@ -2136,7 +2136,7 @@ function rProf(){
 function rSetP(){
  var u=user(),pd=window.Notification&&Notification.permission==="denied",bio=bioGet(),
  go_='<span class="go">'+svg("chev")+'</span>',sw=function(on){return '<span class="sw'+(on?" on":"")+'"></span>'};
- var h='<div class="top"><button class="round bk" data-tab-go="me" aria-label="Назад">'+svg("chev")+'</button><div class="brand">Настройки</div></div>'+
+ var h='<div class="top"><button type="button" class="round section-back" data-tab-go="me" aria-label="Назад">'+svg("chev")+'</button><div class="brand">Настройки</div></div>'+
  '<div class="gl rv" style="margin-top:6px">Безопасность</div><div class="list rv">'+
  lrow("fp","Вход по биометрии",bio?"Включён · отпечаток или Face ID":"Отпечаток или Face ID вместо пароля",sw(!!bio),'data-bio="toggle"',"g")+
  lrow("lock","Блокировка при запуске",bio?"Просить отпечаток при открытии приложения":"Сначала включите вход по биометрии",sw(!!(bio&&set.lock)),'data-set="lock"',"g")+'</div>'+
@@ -2179,7 +2179,7 @@ var demoPlan="premium";
 function plan(){var p=DEMO?(demoPlan==="free"?null:{key:demoPlan,name:PL[demoPlan].name,price:PL[demoPlan].price}):lsGet(nk("plan"),null);return p&&p.name&&(!p.until||new Date(p.until)>new Date())?p:null}
 function planKey(){var p=plan();if(!p)return "free";if(p.key&&PL[p.key])return p.key;for(var k in PL)if(PL[k].name===p.name)return k;return "free"}
 var CROWN='<svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcecff"/><stop offset=".5" stop-color="#7bb8ff"/><stop offset="1" stop-color="#2f7cd0"/></linearGradient></defs><path d="M12 80L7 30l31 23 22-35 22 35 31-23-5 50z" fill="url(#cg)"/><rect x="12" y="80" width="96" height="12" rx="6" fill="url(#cg)"/><circle cx="7" cy="28" r="6" fill="#e7f2ff"/><circle cx="60" cy="14" r="7" fill="#e7f2ff"/><circle cx="113" cy="28" r="6" fill="#e7f2ff"/><path d="M60 52l9 12-9 12-9-12z" fill="#fff" opacity=".85"/></svg>';
-function subTop(t){return '<div class="top"><button class="round bk" data-tab-go="me" aria-label="Назад">'+svg("chev")+'</button><div class="brand">'+t+'</div></div>'}
+function subTop(t){return '<div class="top"><button type="button" class="round section-back" data-tab-go="me" aria-label="Назад">'+svg("chev")+'</button><div class="brand">'+t+'</div></div>'}
 function statusOf(b){try{return status(b)}catch(e){return{c:"",t:""}}}
 
 /* ---- главная ---- */
@@ -2374,3 +2374,14 @@ swInit();
 @media(prefers-reduced-motion:reduce){.ms-id-success-overlay,.ms-id-success-card,.ms-id-success-mark path{animation:none!important;stroke-dashoffset:0}}:root[data-ms-motion="off"] .ms-id-success-overlay,:root[data-ms-motion="off"] .ms-id-success-card,:root[data-ms-motion="off"] .ms-id-success-mark path{animation:none!important;stroke-dashoffset:0}
 </style></body>
 </html>
+
+<style>
+button.section-back, .calh button, button.gal-arrow {
+  display: grid; place-items: center; padding: 0; border-radius: 50%; flex: none; line-height: 1;
+}
+button.section-back { width: 44px; height: 44px; margin: 0; }
+:is(button.section-back,.calh button,button.gal-arrow) svg {
+  display: block; width: 22px; height: 22px; margin: 0; pointer-events: none;
+}
+:is(button.section-back,.calh button:first-child,button.gal-prev) svg { transform: rotate(180deg); }
+</style>

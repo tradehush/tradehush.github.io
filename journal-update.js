@@ -11,15 +11,172 @@
   const labels = en ? {
     review: "Trade review", select: "Trade", long: "Long", short: "Short",
     open: "Open trade", chart: "Trade chart", attach: "Attach photo",
-    empty: "No screenshots yet", photo: "Trade photo", view: "Enlarge trade photo",
+    photo: "Trade photo", view: "Enlarge trade photo",
   } : {
     review: "Разбор сделки", select: "Сделка", long: "Лонг", short: "Шорт",
     open: "Открыть сделку", chart: "График сделки", attach: "Прикрепить фото",
-    empty: "Скриншотов пока нет", photo: "Фото сделки", view: "Увеличить фото сделки",
+    photo: "Фото сделки", view: "Увеличить фото сделки",
   };
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
   );
+
+  const ui = en ? {
+    real: "Journal", demo: "Demo", find: "Find a trade", placeholder: "Symbol or strategy", filters: "Filters", period: "Period",
+    allTime: "All time", days7: "Last 7 days", days30: "Last 30 days", days90: "Last 90 days", strategy: "Strategy",
+    everyStrategy: "All strategies", clear: "Clear filters", summary: "Journal statistics", filtered: "Filtered statistics",
+    empty: "No trades match the current filters.", noDemo: "No closed demo trades yet.", strategies: "Strategies", trading: "Trading", wheel: "Lucky wheel",
+  } : {
+    real: "Обычные", demo: "Демо", find: "Поиск сделок", placeholder: "Тикер или стратегия", filters: "Фильтры", period: "Период",
+    allTime: "Всё время", days7: "Последние 7 дней", days30: "Последние 30 дней", days90: "Последние 90 дней", strategy: "Стратегия",
+    everyStrategy: "Все стратегии", clear: "Сбросить фильтры", summary: "Статистика журнала", filtered: "Статистика по фильтрам",
+    empty: "По этим фильтрам сделки не найдены.", noDemo: "Закрытых демо-сделок пока нет.", strategies: "Стратегии", trading: "Торговля", wheel: "Колесо удачи",
+  };
+  const filter = { scope: "real", query: "", days: "", strategy: "", expanded: false };
+  const hasFilters = () => Boolean(filter.query.trim() || filter.days || filter.strategy);
+  const isDemo = ({ t, d }) => t?.source === "demo" || Boolean(d?.demoBox);
+  const sourceRows = (rows, scope) => rows.filter(row => isDemo(row) === (scope === "demo"));
+  const currentScope = () => filter.scope;
+  const chartScope = (demoRows, selectedId) => selectedId && demoRows.some(({ t }) => t.id === selectedId) ? "demo" : "real";
+  const normalize = value => String(value ?? "").toLowerCase().replace(/[-/\s_]+/g, "");
+  const number = new Intl.NumberFormat(en ? "en-US" : "ru-RU", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
+
+  function filterRows(rows, tradeTime, now = new Date()) {
+    const terms = filter.query.trim().split(/\s+/).filter(Boolean).map(normalize);
+    const from = new Date(now);
+    from.setHours(0, 0, 0, 0);
+    from.setDate(from.getDate() - Number(filter.days) + 1);
+    return rows.filter(({ t, d, sid }) => {
+      const match = [normalize(t.sym), normalize(d.title)];
+      return (!filter.strategy || sid === filter.strategy) &&
+        (!filter.days || tradeTime(t, "out") >= +from) &&
+        terms.every(term => match.some(value => value.includes(term)));
+    });
+  }
+
+  function renderFilters(rows) {
+    const strategies = new Map(rows.map(({ sid, d }) => [sid, d.title || "—"]));
+    const option = (value, label, active) =>
+      `<option value="${escapeHtml(value)}"${value === active ? " selected" : ""}>${escapeHtml(label)}</option>`;
+    return `<div class="journal-controls" data-journal-controls>
+      <div class="seg journal-source" role="group" aria-label="${en ? "Trade source" : "Источник сделок"}">
+        ${["real", "demo"].map(scope => `<button type="button" class="seg-b" data-journal-scope="${scope}" aria-pressed="${filter.scope === scope}">${ui[scope]}</button>`).join("")}
+      </div>
+      <label class="journal-search"><span class="journal-visually-hidden">${ui.find}</span><input class="in" type="search" data-journal-query maxlength="100" placeholder="${ui.placeholder}" value="${escapeHtml(filter.query)}"></label>
+      <details class="journal-advanced"${filter.expanded ? " open" : ""}>
+        <summary>${ui.filters}${filter.days || filter.strategy ? " •" : ""}</summary>
+        <div class="journal-advanced-fields">
+          <label class="fld"><span>${ui.period}</span><select class="in" data-journal-days>${option("", ui.allTime, filter.days)}${["7","30","90"].map(value => option(value, ui["days"+value], filter.days)).join("")}</select></label>
+          <label class="fld"><span>${ui.strategy}</span><select class="in" data-journal-strategy>${option("", ui.everyStrategy, filter.strategy)}${[...strategies].map(([sid, name]) => option(sid, name, filter.strategy)).join("")}</select></label>
+          ${hasFilters() ? `<button class="btn small ghost" type="button" data-journal-clear>${ui.clear}</button>` : ""}
+        </div>
+      </details>
+    </div>`;
+  }
+
+  function summaryHeading(count, tab) {
+    const title = hasFilters() ? ui.filtered : ui.summary;
+    const context = filter.scope === "demo" ? ui.demo : ui.real;
+    return `<div class="journal-summary-heading"><h3>${title}</h3><span>${context}</span></div>
+      ${tab !== "trades" && !count && (hasFilters() || filter.scope === "demo") ? `<p class="hint journal-no-matches" role="status">${hasFilters() ? ui.empty : ui.noDemo}</p>` : ""}`;
+  }
+
+  function mountFilters(root, redraw) {
+    const controls = root.querySelector("[data-journal-controls]");
+    if (!controls) return;
+    const tabs = root.querySelector(".journal-tabs");
+    if (tabs) {
+      const buttons = [...tabs.querySelectorAll('[role="tab"]')];
+      for (const tab of buttons) tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+      tabs.addEventListener("keydown", event => {
+        const index = buttons.indexOf(event.target);
+        if (index < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
+          (index + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next].click();
+        root.querySelector('.journal-tabs [aria-selected="true"]')?.focus({ preventScroll: true });
+      });
+    }
+    const query = controls.querySelector("[data-journal-query]");
+    const panel = controls.querySelector(".journal-advanced");
+    const rerender = selector => {
+      filter.expanded = panel.open;
+      redraw();
+      if (selector) root.querySelector(selector)?.focus({ preventScroll: true });
+    };
+    let timer;
+    const renderedQuery = filter.query;
+    function doSearch() {
+      if (!query.isConnected || renderedQuery === filter.query) return;
+      rerender(document.activeElement === query ? "[data-journal-query]" : null);
+    }
+    function queueSearch() {
+      filter.query = query.value;
+      clearTimeout(timer);
+      timer = setTimeout(doSearch, 240);
+    }
+    query.addEventListener("input", event => {
+      clearTimeout(timer);
+      if (!event.isComposing) queueSearch();
+    });
+    query.addEventListener("compositionend", queueSearch);
+    query.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); filter.query = query.value; clearTimeout(timer); doSearch(); }
+    });
+    controls.addEventListener("change", event => {
+      if (event.target === query) return;
+      filter.query = query.value;
+      const days = event.target.hasAttribute("data-journal-days");
+      filter[days ? "days" : "strategy"] = event.target.value;
+      rerender(days ? "[data-journal-days]" : "[data-journal-strategy]");
+    });
+    controls.addEventListener("click", event => {
+      const scope = event.target.closest("[data-journal-scope]")?.dataset.journalScope;
+      if (scope && scope !== filter.scope) {
+        filter.scope = scope;
+        filter.query = query.value;
+        filter.strategy = "";
+        return rerender(`[data-journal-scope="${scope}"]`);
+      }
+      if (event.target.closest("[data-journal-clear]")) {
+        Object.assign(filter, { query: "", days: "", strategy: "" });
+        rerender("[data-journal-query]");
+      }
+    });
+  }
+
+  const observedNavigation = new WeakSet();
+  function mountNavigation(nav) {
+    const menu = document.querySelector(".nav-menu .menu");
+    if (!menu) return;
+    document.documentElement.dataset.journalNavigation = "";
+    const shortcuts = { strat: ui.strategies, trade: ui.trading, wheel: ui.wheel };
+    for (const [key, label] of Object.entries(shortcuts)) {
+      if (menu.querySelector(`[data-journal-nav-shortcut="${key}"]`)) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.journalNavShortcut = key;
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        const original = nav.querySelector(`[data-nav="${key}"]`);
+        if (original) {
+          menu.hidden = true;
+          menu.parentElement.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", "false");
+          original.click();
+        }
+      });
+      menu.prepend(button);
+    }
+    menu.toggleAttribute("data-journal-has-trading", Boolean(nav.querySelector('[data-nav="trade"]')));
+    // The wheel is added by the journal navigation once its module initializes.
+    const syncWheel = () => menu.toggleAttribute("data-journal-has-wheel", Boolean(nav.querySelector('[data-nav="wheel"]')));
+    if (!observedNavigation.has(nav)) {
+      observedNavigation.add(nav);
+      new MutationObserver(syncWheel).observe(nav, { childList: true });
+    }
+    syncWheel();
+  }
 
   function tradeDate(t) {
     const date = !en && /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date.split("-").reverse().join(".") : t.date;
@@ -52,7 +209,7 @@
     </section>`;
   }
 
-  function mountTradePicker(root, rows, hydrateImages, tradeEditor, photoView) {
+  function mountTradePicker(root, rows, hydrateImages, tradeEditor, photoView, currency) {
     const card = root.querySelector("[data-analysis-picker]");
     if (!card) return;
     const select = card.querySelector("[data-analysis-select]");
@@ -71,16 +228,20 @@
     }
 
     function showTrade() {
-      const { t, d, sid } = selected();
+      const { t, d, sid, pnl, r } = selected();
       open.dataset.sid = sid;
       open.dataset.tid = t.id;
       const side = t.side === "short" ? "short" : "long";
-      const details = [tradeDate(t), d.title].filter(Boolean).join(" · ");
-      meta.innerHTML = `<div class="review-instrument"><strong>${escapeHtml(t.sym || "—")}</strong><span class="review-side review-side-${side}">${labels[side]}</span></div>
-        ${details ? `<p>${escapeHtml(details)}</p>` : ""}`;
+      const result = Number.isFinite(pnl) ? pnl : r;
+      const unit = Number.isFinite(pnl) ? currency : "R";
+      const outcome = Number.isFinite(result) ? `<span class="review-result ${result < 0 ? "down" : result > 0 ? "up" : ""}" aria-label="${Number.isFinite(pnl) ? "P&amp;L" : "R"}"><b>${number.format(result)}</b> ${escapeHtml(unit)}</span>` : "";
+      meta.innerHTML = `<div class="review-instrument"><strong>${escapeHtml(t.sym || "—")}</strong><span class="review-side review-side-${side}">${labels[side]}</span>${outcome}</div>
+        <p>${[tradeDate(t), d.title].filter(Boolean).map(escapeHtml).join(" / ")}</p>`;
       photos = (t.photos || []).filter(photo => photo?.id);
+      media.hidden = !photos.length;
+      card.toggleAttribute("data-has-photos", Boolean(photos.length));
       if (photos.length) showPhoto(0);
-      else media.innerHTML = `<div class="review-shot review-empty"><span>${labels.empty}</span></div>`;
+      else media.replaceChildren();
     }
 
     select.addEventListener("change", showTrade);
@@ -143,13 +304,62 @@
     const patternAttribute = /\bd\.setAttribute\(["']data-pat["'],\s*l\.pat\s*\|\|\s*["']waves["']\);/;
     updated = updated.replace(patternAttribute, '$&\n  d.setAttribute("data-look-preset", l.preset || "classic");');
     const journal = updated.indexOf("function renderJournal(");
-    if (journal < 0 || !kpis.test(updated.slice(journal)) || !chart.test(updated.slice(journal))) {
-      console.warn("TradeHush: analysis trade picker could not be added.");
-      return updated;
+    const chartCall = journal < 0 ? -1 : updated.slice(journal).search(chart);
+    const end = chartCall < 0 ? -1 : updated.indexOf("\n}", journal + chartCall);
+    const view = end < 0 ? "" : updated.slice(journal, end);
+    const rows = /const cfg = jcfg\(\), rows = journalRows\(\), st = jStats\(rows\);/;
+    const tabs = /\$\{\[\s*["']emotions["']\s*,\s*["']analysis["']\s*\]\.includes\(tab\)\s*\?\s*`<nav class="tabs" role="tablist">[^]*?<\/nav>`\s*:\s*""\s*\}/;
+    const source = /function journalRows\(\)\s*\{\s*const cfg = jcfg\(\), start = num\(cfg\.deposit\);\s*let bal = Number\.isFinite\(start\) && start > 0 \? start : null;\s*return allTrades\(\)\.map\(x => \{/;
+    if (!rows.test(view) || !tabs.test(view) || !kpis.test(view) || !source.test(updated)) {
+      console.warn("TradeHush: journal filters could not be added.");
+      if (kpis.test(view)) {
+        const legacyPicker = '${["emotions", "analysis"].includes(tab) ? window.TradeHushJournal.renderTradePicker(rows, ro) : ""}';
+        const legacyView = view.replace(kpis, legacyPicker + "\n      $&").replace(chart,
+          'if (["emotions", "analysis"].includes(tab)) window.TradeHushJournal.mountTradePicker(sheet, rows, hydrateImages, tradeEditor, photoView, cfg.cur);\n  $&');
+        updated = updated.slice(0, journal) + legacyView + updated.slice(end);
+      }
+    } else {
+      const navTabs = view.match(tabs)[0].replace('class="tabs"', 'class="tabs journal-tabs"');
+      const beforeStats =
+        '\n      ' + navTabs +
+        '\n      ${!["chart", "trade"].includes(tab) ? window.TradeHushJournal.renderFilters(unfilteredRows) : ""}' +
+        '\n      ${["emotions", "analysis"].includes(tab) ? window.TradeHushJournal.renderTradePicker(rows, ro) : ""}' +
+        '\n      ${!["chart", "trade"].includes(tab) ? window.TradeHushJournal.summaryHeading(rows.length, tab) : ""}';
+      const patchedView = view.replace(rows, [
+        'const journalUi = window.TradeHushJournal;',
+        '  const scope = S.jtab === "chart" ? journalUi.chartScope(journalRows("demo"), S.jsel) : journalUi.currentScope();',
+        '  const cfg = scope === "demo" ? { ...jcfg(), cur: "USD" } : jcfg(), unfilteredRows = journalRows(scope);',
+        '  const rows = ["chart", "trade"].includes(S.jtab) ? unfilteredRows : journalUi.filterRows(unfilteredRows, tradeTime);',
+        '  const st = jStats(rows);',
+      ].join("\n")).replace(tabs, "").replace(kpis, beforeStats + "\n      $&")
+        .replace(chart, 'window.TradeHushJournal.mountFilters(sheet, () => renderJournal(sheet));\n  ' +
+          'if (["emotions", "analysis"].includes(tab)) window.TradeHushJournal.mountTradePicker(sheet, rows, hydrateImages, tradeEditor, photoView, cfg.cur);\n  $&')
+        .replace('tab !== "trades" ? "" : `<details class="fold" data-fold="jcfg"', 'tab !== "trades" || scope === "demo" ? "" : `<details class="fold" data-fold="jcfg"')
+        .replace('includes(tab) || !statsSince() ?', 'includes(tab) || scope === "demo" || !statsSince() ?')
+        .replace("fPct(st.pct), sgn(st.pct)", 'scope === "demo" || !rows.some(row => row.pct != null) ? "—" : fPct(st.pct), sgn(st.pct)')
+        .replace("st.balance != null ?", "st.balance != null && !journalUi.hasFilters() ?")
+        .replace("st.dd ? ", 'scope === "demo" || !rows.some(row => row.pct != null) ? "—" : st.dd ? ')
+        .replace(/: `<div class="empty-mini"><p>[^]*?<\/p><\/div>`/, m =>
+          m.replace("<p>", '<p>${journalUi.emptyJournalText() || `').replace("</p>", '`}</p>'));
+      updated = (updated.slice(0, journal) + patchedView + updated.slice(end)).replace(source, [
+        'function journalRows(scope = "real") {',
+        '  const cfg = jcfg(), start = num(cfg.deposit);',
+        '  let bal = scope !== "demo" && Number.isFinite(start) && start > 0 ? start : null;',
+        '  return window.TradeHushJournal.sourceRows(allTrades(), scope).map(x => {',
+      ].join("\n"))
+        .replace('else if (r != null) pct = r * riskPct;', 'else if (scope !== "demo" && r != null) pct = r * riskPct;')
+        .replace('if (inStats(t)) out.push({ t, d, sid });', 'if (window.TradeHushJournal.isDemo({ t, d }) || inStats(t)) out.push({ t, d, sid });')
+        .replace('const rows = journalRows(), i = rows.findIndex(x => x.t.id === tid);', 'const demo = tid && journalRows("demo").some(x => x.t.id === tid);\n  const rows = journalRows(demo ? "demo" : "real"), i = rows.findIndex(x => x.t.id === tid);')
+        .replace('const jrows = journalRows();', 'const jrows = journalRows(window.TradeHushJournal.isDemo({ t: existing, d }) ? "demo" : "real");')
+        .replaceAll('journalRows().filter(x => canonSym(x.t.sym) === S.jsym', 'journalRows(window.TradeHushJournal.chartScope(journalRows("demo"), S.jsel)).filter(x => canonSym(x.t.sym) === S.jsym')
+        .replace('tiltSignals(journalRows(), jcfg())', 'tiltSignals(journalRows(TR.demo ? "demo" : "real"), jcfg())')
+        .replace('}, journalRows(), { riskPct:', '}, journalRows(TR.demo ? "demo" : "real"), { riskPct:')
+        .replace('if (TR.key && TR.pos.length) {', 'if (TR.key && !TR.demo && TR.pos.length) {')
+        .replace('const rows = sorted().map(([id, d]) => ({ id, d, s: stats(d) }));',
+          'const rows = sorted().filter(([, d]) => !d.demoBox).map(([id, d]) => { const clean = { ...d, trades: (d.trades || []).filter(t => !window.TradeHushJournal.isDemo({ t, d }) && inStats(t)) }; return { id, d: clean, s: stats(clean) }; });')
+        .replace("${f(avgL)}", "${f(Math.abs(avgL))}")
+        .replace('setTimeout(lossAlert, 700);', 'window.TradeHushJournal.mountNavigation(box);\n  setTimeout(lossAlert, 700);');
     }
-    const picker = '${["emotions", "analysis"].includes(tab) ? window.TradeHushJournal.renderTradePicker(rows, ro) : ""}';
-    updated = updated.slice(0, journal) + updated.slice(journal).replace(kpis, picker + "\n      $&").replace(chart,
-      'if (["emotions", "analysis"].includes(tab)) window.TradeHushJournal.mountTradePicker(sheet, rows, hydrateImages, tradeEditor, photoView);\n  $&');
 
     const upload = /\bconst phAdd\s*=\s*async files\s*=>/;
     const onPaste = /\bconst onPaste\s*=\s*e\s*=>\s*\{\s*if\s*\(!document\.body\.contains\(m\)\)/;
@@ -160,5 +370,13 @@
     return updated;
   }
 
-  window.TradeHushJournal = { redBlack, renderTradePicker, mountTradePicker, guardPhotoUploads, applyTo };
+  function emptyJournalText() {
+    return hasFilters() ? ui.empty : filter.scope === "demo" ? ui.noDemo : "";
+  }
+
+  window.TradeHushJournal = {
+    redBlack, renderTradePicker, mountTradePicker, guardPhotoUploads, applyTo,
+    filterRows, sourceRows, currentScope, chartScope, isDemo, renderFilters,
+    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters,
+  };
 })();

@@ -49,12 +49,6 @@
 button.review-shot { cursor: zoom-in }
 .review-shot img { width: 100%; height: 100%; min-height: 0; object-fit: contain }
 .review-shot img:not([src]), .review-thumb img:not([src]) { visibility: hidden }
-.review-empty {
-  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-.review-empty span { padding: 7px 12px; border-radius: 8px; background: var(--bg); color: var(--muted); font-size: .875rem }
 .review-photos { display: flex; flex-wrap: wrap; gap: 6px }
 .review-thumb {
   width: 50px;
@@ -90,4 +84,124 @@ button.review-shot { cursor: zoom-in }
 [data-look-preset="redBlack"] .tab[data-k="emotions"],
 [data-look-preset="redBlack"] .sec-h h2[data-ico="heart"] {
   --ic-c: var(--accent);
+}
+
+.journal-tabs {
+  margin: 0;
+  padding: 0 0 8px;
+  min-height: 0;
+  gap: 6px;
+}
+.journal-tabs .tab { min-height: 42px }
+.journal-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  position: relative;
+}
+.journal-source { align-self: stretch }
+.journal-source .seg-b { min-height: 36px }
+.journal-search { min-width: 0 }
+.journal-search .in { width: 100%; min-height: 42px; font-size: 16px }
+.journal-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.journal-advanced { display: contents }
+.journal-advanced summary {
+  grid-column: 3;
+  grid-row: 1;
+  list-style: none;
+  padding: 9px 12px;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--soft);
+  cursor: pointer;
+}
+.journal-advanced summary::-webkit-details-marker { display: none }
+.journal-advanced[open] summary { border-color: var(--accent) }
+.journal-advanced-fields {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.journal-advanced-fields .fld { flex: 1 1 9rem }
+.journal-advanced-fields select { width: 100% }
+.journal-summary-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 6px;
+}
+.journal-summary-heading h3 { margin: 0; font-size: 1rem }
+.journal-summary-heading span { color: var(--muted); font-size: .8125rem }
+.journal-no-matches { margin: 0 }
+.review-card { padding: clamp(12px, 2vw, 22px) }
+.review-card:not([data-has-photos]) { grid-template-columns: minmax(0, 1fr) }
+.review-card:not([data-has-photos]) .review-info {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) auto;
+  align-items: center;
+}
+.review-info { gap: 12px }
+.review-shot { min-height: 124px; max-height: 215px }
+.review-result { font-size: .875rem; white-space: nowrap }
+.review-result b { font-size: 1.05rem }
+.review-actions .btn { min-height: 40px }
+[data-look-preset="redBlack"] body.fab-on .fab { background: var(--accent); box-shadow: none }
+[data-journal-nav-shortcut] { display: none !important }
+
+@media (max-width: 920px) {
+  [data-journal-navigation] .mainnav .nav-b[data-nav="chart"] { display: inline-flex }
+  [data-journal-navigation] .mainnav .nav-b[data-nav="strat"],
+  [data-journal-navigation] .mainnav .nav-b[data-nav="trade"],
+  [data-journal-navigation] .mainnav .nav-b[data-nav="wheel"] { display: none }
+  [data-journal-navigation] .nav-menu .menu:not([hidden]) [data-journal-nav-shortcut="strat"],
+  [data-journal-navigation] .nav-menu .menu[data-journal-has-trading]:not([hidden]) [data-journal-nav-shortcut="trade"],
+  [data-journal-navigation] .nav-menu .menu[data-journal-has-wheel]:not([hidden]) [data-journal-nav-shortcut="wheel"] { display: block !important }
+  .review-card:not([data-has-photos]) .review-info { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+  .review-card:not([data-has-photos]) .review-actions { grid-column: 1 / -1 }
+}
+@media (max-width: 560px) {
+  .journal-controls { grid-template-columns: minmax(0, 1fr) auto }
+  .journal-source { grid-column: 1 / -1; justify-self: start }
+  .journal-search { grid-column: 1; grid-row: 2 }
+  .journal-advanced summary { grid-column: 2; grid-row: 2 }
+  .review-card:not([data-has-photos]) .review-info { grid-template-columns: minmax(0, 1fr) }
+  .review-actions { gap: 6px }
+  .review-actions .btn { padding-inline: 8px; font-size: 13px }
+  .review-instrument strong { font-size: 22px }
+  .review-trade p { margin-top: 4px }
+}
+
+.journal-summary-heading h3 {
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: 8px;
+}
+.journal-summary-heading span {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+@media (max-width: 560px) {
+  .journal-tabs .tab { flex: 1; justify-content: center }
+}
+@media (max-width: 560px) {
+  .sheet-head:has(.journal-controls) { padding-inline: 14px }
+}
+@media (max-width: 920px) {
+  body.fab-on:has(.journal-tabs) .fab { display: none }
 }

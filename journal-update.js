@@ -148,6 +148,7 @@
 
   const observedNavigation = new WeakSet();
   function mountNavigation(nav) {
+    motion(nav);
     const menu = document.querySelector(".nav-menu .menu");
     if (!menu) return;
     document.documentElement.dataset.journalNavigation = "";
@@ -294,6 +295,142 @@
     };
   }
 
+  // Runs inside the authorized app with its own local simulation and market registry.
+  async function trDemoStart() {
+    if (TR.tab !== "demo" || TR.demoPhase === "loading") return;
+    clearInterval(TR.timer);
+    const session = TR.demoSession = {};
+    const current = () => TR.demoSession === session && TR.demo && TR.tab === "demo";
+    TR.demo = true;
+    TR.acc = TR.key = "demo";
+    TR.armed = TR.idem = TR.pick = null;
+    TR.mk.clear();
+    TR.px.clear();
+    TR.down = 0;
+    TR.sym = canonSym(TR.sym || S.jsym || "BTCUSDT");
+    const state = demoSt();
+    TR.accs = [demoAccount()];
+    TR.pos = state.pos.map(demoPosOut);
+    TR.ord = state.ord.map(demoOrdOut);
+    TR.demoPhase = "loading";
+    renderSheet();
+    // Public data only. Do not send an account key or change a real account's status.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    session.cancel = () => controller.abort();
+    const read = async path => {
+      const response = await fetch(UPS + path, { signal: controller.signal, credentials: "omit", headers: { Accept: "application/json" } });
+      if (!response.ok) throw Error("Market data " + response.status);
+      return response.json();
+    };
+    try {
+      const markets = arr(await read("/v2/markets"));
+      if (!current()) return;
+      const available = markets.filter(m => m?.id != null && m.config?.baseAsset && !m.settings?.isClosed);
+      if (!available.length) throw Error("No markets");
+      for (const {config} of available) upAdd(config.baseAsset, config.category === "crypto" ? "c" : "s", config.description);
+      const market = available.find(m => m.config.baseAsset === instr(TR.sym)?.base)
+        || available.find(m => m.config.baseAsset === "BTC") || available[0];
+      const ids = new Set([market.id, ...TR.pos.map(p => p.market), ...TR.ord.map(o => o.market)]);
+      const prices = await Promise.all([...ids].map(async id => {
+        const quote = await read("/v2/markets/" + encodeURIComponent(id));
+        const price = f9(quote?.state?.indexPrice);
+        if (!Number.isFinite(price) || price <= 0 || String(quote.id) !== String(id)) throw Error("Invalid quote");
+        return [id, price];
+      }));
+      if (!current()) return;
+      for (const m of available) TR.mk.set(m.config.baseAsset, m);
+      for (const [id, price] of prices) TR.px.set(id, price);
+      TR.sym = trSymOf(market);
+      TR.accs = [demoAccount()];
+      TR.demoPhase = "";
+    } catch (error) {
+      if (!current()) return;
+      TR.demoPhase = "offline";
+    } finally { clearTimeout(timeout); }
+    if ($("#tr-root")) renderSheet();
+  }
+
+  function demoStatus(phase) {
+    const loading = phase === "loading";
+    const title = en ? "Demo account open" : "Демо-счёт открыт";
+    const text = loading ? (en ? "Connecting to quotes…" : "Подключаем котировки…")
+      : (en ? "Quotes unavailable. Demo orders are paused. Your data is saved." : "Цены недоступны. Демо-ордера приостановлены. Ваши данные сохранены.");
+    return `<div class="th-demo-status" role="status"><strong>${title}</strong><p>${text}</p>
+      ${loading ? '<span class="pay-wait"></span>' : `<button class="btn primary" type="button" data-tr="demo-retry">${en ? "Retry" : "Обновить котировки"}</button>`}</div>`;
+  }
+
+  function patchDemoStartup(code) {
+    const start = /function trDemoStart\(\)\s*\{[^]*?(?=function tradeView\(\))/;
+    const mount = /if \(!TR\.key && TR\.tab === "demo"\) \{ if \(!trDemoStart\.busy\)[^\n]+/;
+    if (!start.test(code) || !mount.test(code) || !code.includes('id="tr-ticket">${trTicket()}')) return code;
+    return code.replace(start, () => trDemoStart.toString() + "\n")
+      .replace('const acc = TR.acc; if (!acc) return;', 'const acc = TR.acc, session = TR.demoSession; if (!acc || TR.demoPhase) return; const activeSession = () => TR.acc === acc && session === TR.demoSession;')
+      .replace('then(m => { if (m?.config)', 'then(m => { if (activeSession() && m?.config)')
+      .replace('then(x => { TR.pos = arr(x);', 'then(x => { if (activeSession()) TR.pos = arr(x);')
+      .replace('then(x => { TR.ord = arr(x)', 'then(x => { if (activeSession()) TR.ord = arr(x)')
+      .replace('if (a.length) TR.accs = a;', 'if (activeSession() && a.length) TR.accs = a;')
+      .replace('TR.tick++;', 'const pollSession = TR.demoSession; TR.tick++;')
+      .replace('if (TR.view === "up" && TR.main) await trChartTick();', 'if (pollSession !== TR.demoSession || !TR.key || TR.demoPhase) return; if (TR.view === "up" && TR.main) await trChartTick();')
+      .replace(mount, 'if (!TR.key && TR.tab === "demo") { void trDemoStart(); return; }\n  if (TR.demo && TR.demoPhase) { trChartMount(); return; }')
+      .replace('function trLock(why) {', 'function trLock(why) { TR.demoSession?.cancel(); TR.demoSession = null; TR.demoPhase = "";')
+      .replace('if (a === "demo")', 'if (a === "demo-retry" && TR.demo && TR.demoPhase === "offline") return trDemoStart();\n  if (a === "demo")')
+      .replace('${TR.demo ? trRefCard(true) : ""}', '')
+      .replace('id="tr-ticket">${trTicket()}', 'id="tr-ticket">${TR.demo && TR.demoPhase ? window.TradeHushJournal.demoStatus(TR.demoPhase) : trTicket()}')
+      .replace('id="tr-sym" list=', 'id="tr-sym" ${TR.demo && TR.demoPhase ? "disabled" : ""} list=')
+      .replace('id="tr-live" ${TR.down ?', 'id="tr-live" ${TR.down || (TR.demo && TR.demoPhase) ?')
+      .replace('data-tr="demo-reset"', 'data-tr="demo-reset" ${TR.demoPhase ? "disabled" : ""}');
+  }
+
+  // Decorative vector artwork, independent of price history.
+  function ribbon() {
+    const waves = Array.from({length: 24}, (_, i) =>
+      `<path d="M-20 ${115-i*2} C125 ${110+i}, 158 ${-51+i*6}, 330 ${53+i*2} S555 ${-12+i*7}, 750 ${26+i*2}"/>`).join("");
+    const candles = [75,67,76,58,50,62,54,34,41,21,29,45,38,53,60,44,35,25,32,12].map((y,i) => {
+      const x = 225+i*23, h = 10+(i*11)%23;
+      return `<g style="--i:${i}" opacity="${i%3===1 ? .35 : .87}"><path d="M${x} ${y-8}v${h+17}" stroke="currentColor"/><rect x="${x-4}" y="${y}" width="8" height="${h}" rx="2" fill="currentColor"/></g>`;
+    }).join("");
+    return `<svg aria-hidden="true" focusable="false" viewBox="0 0 720 130" preserveAspectRatio="none" class="th-ribbon">
+      <g class="th-wave" fill="none" stroke="currentColor" stroke-width=".85" opacity=".37">${waves}</g>
+      <g class="th-candles">${candles}</g>
+      <path class="th-trace" pathLength="1" fill="none" stroke="currentColor" stroke-width="2.2" d="M-20 110 C130 120 160 -38 330 60 S550 -2 750 35"/>
+    </svg>`;
+  }
+  let previousPage, previousLeft, cachedArt;
+  function motion(nav) {
+    const active = nav.querySelector('[aria-current="page"]');
+    const page = active?.dataset.nav;
+    const sheet = document.getElementById("sheet");
+    if (!page || !sheet) return;
+    const left = active.getBoundingClientRect().left;
+    const changed = page !== previousPage;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (changed && previousLeft != null && !reduced && active.animate && active.offsetWidth) {
+      const distance = Math.min(140, Math.max(-140, previousLeft-left));
+      active.animate([{transform:`translateX(${distance}px)`,opacity:0},{transform:"translateX(0)",opacity:1}],
+        {duration:285,easing:"cubic-bezier(.2,.8,.2,1)"});
+    }
+    previousPage = page;
+    previousLeft = left;
+    queueMicrotask(() => {
+      if (previousPage !== page || !sheet.isConnected) return;
+      sheet.dataset.thView = page;
+      const head = sheet.querySelector(".sheet-head");
+      if (head && ["today","analysis","journal","trade","overview"].includes(page) && !head.querySelector(".th-ribbon")) {
+        const art = document.createElement("div");
+        art.className = "th-art";
+        art.innerHTML = cachedArt ||= ribbon();
+        head.append(art);
+      }
+      if (!changed || reduced) return;
+      sheet.querySelectorAll(".th-art").forEach(el => el.classList.add("th-enter"));
+      sheet.querySelectorAll(".jkpis > .kpi, .review-card").forEach((el,i) => {
+        el.animate?.([{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"translateY(0)"}],
+          {duration:390, delay:55+Math.min(i,5)*48,fill:"backwards",easing:"cubic-bezier(.18,.82,.22,1)"});
+      });
+    });
+  }
+
   function patchDemoTradingView(code) {
     const chart = /async function trChartMount\(\)\s*\{/;
     const toolbar = /<div class="seg" role="group" aria-label="[^"]+"><button\b[^>]*data-tr="view"[^>]*data-k="up"[^>]*>[^<]+<\/button><button\b[^>]*data-tr="view"[^>]*data-k="tv"[^>]*>TradingView<\/button><\/div>/;
@@ -426,7 +563,7 @@
       updated = updated.replace(upload, "const uploadTradePhotos = async files =>").replace(onPaste,
         "const phAdd = window.TradeHushJournal.guardPhotoUploads(m, uploadTradePhotos, phDiscard);\n  $&");
     }
-    return patchDemoTradingView(updated);
+    return patchDemoTradingView(patchDemoStartup(updated));
   }
 
   function emptyJournalText() {
@@ -436,6 +573,6 @@
   window.TradeHushJournal = {
     redBlack, renderTradePicker, mountTradePicker, guardPhotoUploads, applyTo,
     filterRows, sourceRows, currentScope, chartScope, isDemo, renderFilters,
-    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, demoChartNote, showChartError, openTradingView,
+    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, demoStatus, demoChartNote, showChartError, openTradingView,
   };
 })();

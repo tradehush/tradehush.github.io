@@ -27,14 +27,76 @@
       [l("Книги и свеча","Books and candle"), 2, "#62749c", "#f7b478"],
       [l("Золотой кубок","Gold trophy"), 5, "#b9894d", "#ffe09b"],
     ] },
+    { id: "desk", section: "desk", label: l("Стол","Desk"), options: [
+      [l("Дубовый","Oak"), 0, "#a17051", "#d0a47b"],
+      [l("Белый подъёмный","White standing desk"), 3, "#e5e0d6", "#9aa7ad"],
+      [l("Угловой графитовый","Graphite corner desk"), 4, "#4e5368", "#8497b4"],
+    ] },
+    { id: "computer", section: "desk", label: l("Компьютер","Computer"), options: [
+      [l("Ноутбук","Laptop"), 0, "#adb6bd", "#7fe2da"],
+      [l("ПК с монитором","Desktop PC"), 3, "#293340", "#78ded0"],
+      [l("Два монитора","Dual monitors"), 5, "#363147", "#c3a2f5"],
+      [l("Ноутбук с монитором","Laptop and monitor"), 4, "#d4dde0", "#78bcff"],
+    ] },
+    { id: "mic", section: "desk", label: l("Микрофон","Microphone"), options: [
+      [l("Без микрофона","No microphone"), 0, "#434e5d", "#70798a"],
+      [l("Настольный","Desktop mic"), 2, "#344550", "#b9d1da"],
+      [l("На пантографе","Boom arm mic"), 3, "#30344a", "#ceabff"],
+      [l("Студийный ретро","Retro studio mic"), 4, "#b88757", "#ffe7b5"],
+    ] },
+    { id: "mouse", section: "desk", label: l("Мышь","Mouse"), options: [
+      [l("Белая беспроводная","White wireless"), 0, "#ebedf1", "#97a9ba"],
+      [l("Графит с подсветкой","Lit graphite"), 2, "#303345", "#bb92ee"],
+      [l("Эргономичная","Ergonomic"), 3, "#476d68", "#9cdec5"],
+    ] },
+    { id: "mat", section: "desk", label: l("Коврик для мыши","Mouse pad"), options: [
+      [l("Компактный","Compact"), 0, "#404f56", "#798c91"],
+      [l("Большой ледяной","Ice desk mat"), 2, "#406289", "#9ee7f5"],
+      [l("Бордовый XXL","Burgundy XXL"), 3, "#713246", "#ec9ca9"],
+    ] },
+    { id: "chair", section: "desk", label: l("Кресло","Chair"), options: [
+      [l("Без кресла","No chair"), 0, "#48585b", "#9ba9ad"],
+      [l("Сетчатое кресло","Mesh chair"), 3, "#46535e", "#8a9eab"],
+      [l("Кожаное кресло","Leather chair"), 4, "#91634c", "#e0b995"],
+    ] },
+    { id: "headphones", section: "desk", label: l("Наушники","Headphones"), options: [
+      [l("Без наушников","No headphones"), 0, "#46525d", "#99a6bc"],
+      [l("Студийные","Studio headphones"), 2, "#495165", "#a9bed5"],
+      [l("Белые с подсветкой","White with lighting"), 3, "#dbdce8", "#c4a4fd"],
+    ] },
+    { id: "lights", section: "holiday", label: l("Гирлянды","Fairy lights"), options: [
+      [l("Тёплые огни","Warm lights"), 0, "#f5be71", "#ffe7b2"],
+      [l("Ёлочная классика","Classic Christmas lights"), 2, "#ff8899", "#89dbb2"],
+      [l("Северное сияние","Northern lights"), 3, "#8adced", "#c9afff"],
+      [l("Золотые звёзды","Golden stars"), 4, "#f5c376", "#fff0bc"],
+      [l("Без гирлянды","No lights"), 0, "#47595a", "#869695"],
+    ] },
+    { id: "winterwall", section: "holiday", label: l("Настенные украшения","Wall decorations"), options: [
+      [l("Хвойный венок","Pine wreath"), 0, "#43806e", "#ef7981"],
+      [l("Носки для подарков","Christmas stockings"), 2, "#c65c69", "#fce5cc"],
+      [l("Бумажные звёзды","Paper stars"), 3, "#c99655", "#f6d893"],
+      [l("Снежинки на стене","Snowflake display"), 3, "#87bad1", "#d7f0ff"],
+    ] },
+    { id: "winterfloor", section: "holiday", label: l("Украшения у ёлки","Tree-side decorations"), options: [
+      [l("Ленты и подарки","Wrapped gifts"), 0, "#a94d64", "#ecd08f"],
+      [l("Новогодний поезд","Christmas train"), 3, "#ae4959", "#e8c077"],
+      [l("Пара фонариков","Holiday lanterns"), 3, "#7b5947", "#ffd69a"],
+      [l("Зимняя деревня","Winter village"), 4, "#b07c63", "#ffe4b1"],
+    ] },
+  ];
+  const sections = [
+    ["room",l("Комната","Room")],
+    ["desk",l("Рабочее место","Desk setup")],
+    ["holiday",l("Новый год","Christmas")],
   ];
   const price = (group, index) => catalog.find(category => category.id === group).options[index][1];
 
-  function drawRoom(canvas, furnishings) {
+  function drawRoom(canvas, furnishings, focus) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 760, 338);
+    if (focus === "desk") ctx.setTransform(4.15,0,0,4.15,-380*4.15,-89*4.15);
     const get = id => catalog.find(group => group.id === id).options[furnishings[id] ?? 0];
     const project = ([x,y,z]) => [86 + x + .56*z, 236 - y + .42*z - x*.065];
     function path(points) {
@@ -80,6 +142,56 @@
       ctx.fillStyle = g;
       ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
     }
+    function disk(p, radius, fill, border, width = 1) {
+      const [x,y] = project(p);
+      ctx.beginPath();
+      ctx.arc(x,y,radius,0,Math.PI*2);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (border) { ctx.strokeStyle = border; ctx.lineWidth = width; ctx.stroke(); }
+    }
+    function star(p, radius, color) {
+      const [x,y] = project(p);
+      ctx.beginPath();
+      for (let i=0;i<10;i++) {
+        const angle = i*Math.PI/5-Math.PI/2, r = i%2 ? radius*.46 : radius;
+        const point = [x+Math.cos(angle)*r,y+Math.sin(angle)*r];
+        if (i) ctx.lineTo(...point); else ctx.moveTo(...point);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    function parcel(x,z,w,h,d,paper,ribbon) {
+      box(x,0,z,w,h,d,paper);
+      box(x+w*.43,0,z+d,w*.14,h,0,ribbon);
+      box(x+w*.43,h,z,w*.14,.5,d,ribbon);
+      box(x,h,z+d*.44,w,.5,d*.12,ribbon);
+      disk([x+w*.49,h+1,z+d*.48],2.7,ribbon);
+    }
+    function screen(x,y,z,w,h,body,glow) {
+      box(x,y,z,w,h,3,body);
+      const front = z+3;
+      plane([[x+2,y+2,front],[x+w-2,y+2,front],[x+w-2,y+h-2,front],[x+2,y+h-2,front]],"#132a39");
+      for (let k=1;k<4;k++) line([[x+4,y+h*k/4,front],[x+w-4,y+h*k/4,front]],"#47738670",.6);
+      const start = x+5, run = w-10;
+      line([[start,y+h*.34,front],[start+run*.24,y+h*.48,front],[start+run*.51,y+h*.43,front],[start+run*.72,y+h*.63,front],[start+run,y+h*.77,front]],glow,1.5);
+    }
+    function keys(x,y,z,w,d,body) {
+      box(x,y,z,w,2,d,body);
+      for (let row=0;row<3;row++) for (let k=0;k<8;k++) {
+        box(x+3+k*(w-5)/8,y+2,z+2+row*(d-3)/3,Math.max(1,w/8-1.6),.25,1.3,shade(body,-31));
+      }
+    }
+    function laptop(x,y,z,w,body,glow) {
+      screen(x,y+2,z,w,21,body,glow);
+      keys(x,y,z+1,w,18,body);
+      box(x+w*.36,y+2,z+13,w*.28,.2,3,shade(body,16));
+    }
+    function monitor(x,y,z,w,h,body,glow) {
+      box(x+w/2-9,y,z+2,18,2,9,body);
+      box(x+w/2-2,y+1,z+2,4,10,3,body);
+      screen(x,y+9,z,w,h,body,glow);
+    }
 
     const [,,wall,wood] = get("wall");
     plane([[0,0,0],[540,0,0],[540,198,0],[0,198,0]],wall);
@@ -115,6 +227,49 @@
     line([[215,136,0],[367,136,0]],"#223848",3);
     box(211,89,0,159,5,7,shade(wall,20));
 
+    const [,,wireLight,wireAlt] = get("lights");
+    if (furnishings.lights !== 4) {
+      const lights = Array.from({length:25},(_,i)=>[14+i*21,191-12*Math.sin(i*Math.PI/8)**2,2]);
+      line(lights,"#17252b",1.3);
+      for (const [i,[x,y,z]] of lights.entries()) {
+        const tint = i%2 ? wireLight : wireAlt;
+        const p = [x,y-3,z+1];
+        line([[x,y,z],p],"#282b2e",1);
+        light(p,10,tint+"55");
+        if (furnishings.lights === 3) star(p,4,tint);
+        else disk(p,i%3 ? 2 : 2.7,tint);
+      }
+    }
+    const [,,wallDecor,wallAccent] = get("winterwall");
+    if (furnishings.winterwall === 1) {
+      line([[80,148,1],[110,142,1],[140,141,1],[166,147,1]],"#d9ac79",1);
+      for (const x of [88,116,144]) {
+        box(x,112,1,13,22,3,wallDecor);
+        box(x-6,109,1,16,8,4,wallDecor);
+        box(x-1,132,1,16,5,4,wallAccent);
+      }
+    } else if (furnishings.winterwall === 2) {
+      for (const [x,y,r] of [[88,137,9],[119,147,15],[151,129,10]]) {
+        line([[x,173,0],[x,y+r,0]],wallDecor,.8);
+        star([x,y,1],r,wallAccent);
+      }
+    } else if (furnishings.winterwall === 3) {
+      for (const [x,y,r] of [[84,135,9],[116,142,17],[150,125,11]]) {
+        for(let i=0;i<6;i++) {
+          const a=i*Math.PI/3;
+          line([[x,y,1],[x+Math.cos(a)*r,y+Math.sin(a)*r,1]],i%2 ? wallDecor : wallAccent,1.5);
+        }
+      }
+    } else {
+      disk([118,135,2],24,null,"#224b41",11);
+      for(let i=0;i<21;i++) {
+        const a=i*Math.PI*2/21;
+        disk([118+Math.cos(a)*24,135+Math.sin(a)*24,2],4,i%3 ? wallDecor : "#63967a");
+      }
+      for (const [x,y] of [[101,147],[137,137],[111,114],[130,153]]) disk([x,y,3],2.7,wallAccent);
+      star([118,113,3],7,wallAccent);
+    }
+
     const [,,rug,trim] = get("rug");
     floorRect(185,61,295,99,rug);
     floorRect(193,67,279,86,trim);
@@ -125,29 +280,135 @@
       plane([[x-8,0,110],[x,0,100],[x+8,0,110],[x,0,120]],trim);
     }
 
-    const [,,sofa,pillow] = get("sofa");
-    box(298,0,22,157,8,66,"#392c29");
-    box(291,8,16,171,56,17,sofa);
-    box(288,8,29,177,23,54,shade(sofa,-10));
-    for (let i=0;i<3;i++) box(301+i*49,30,31,46,7,43,sofa);
-    box(288,30,27,13,16,55,shade(sofa,12));
-    box(452,30,27,13,16,55,shade(sofa,12));
-    box(315,38,34,25,24,8,pillow);
-    box(418,38,34,20,19,8,shade(pillow,-18));
+    const [,,desk,frame] = get("desk");
+    const height = furnishings.desk === 1 ? 64 : 56;
+    for (const x of [390,521]) {
+      box(x,0,14,7,height,8,frame);
+      box(x,0,53,7,height,8,frame);
+      if (furnishings.desk === 1) box(x,13,12,8,3,49,frame);
+    }
+    if (furnishings.desk === 2) box(504,height,59,25,4,18,desk);
+    box(385,height,10,146,5,54,desk);
+    const surface = height+5;
+    const [,,mat,matEdge] = get("mat");
+    const matWidth = furnishings.mat === 2 ? 80 : furnishings.mat === 1 ? 43 : 24;
+    const matDepth = furnishings.mat ? 15 : 17;
+    box(519-matWidth,surface,46,matWidth,.6,matDepth,matEdge);
+    box(520-matWidth,surface+.6,47,matWidth-2,.3,matDepth-2,mat);
+    const [,,device,display] = get("computer");
+    switch (furnishings.computer) {
+      case 1:
+        monitor(414,surface,15,54,29,device,display);
+        keys(422,surface,40,47,10,"#6b7682");
+        box(389,surface,12,18,28,21,device);
+        disk([398,surface+17,34],4,null,display,1.5);
+        disk([398,surface+8,34],3,null,display,1.2);
+        break;
+      case 2:
+        monitor(397,surface,15,44,28,device,display);
+        monitor(444,surface,16,43,27,device,display);
+        keys(417,surface,41,48,10,"#6c7188");
+        box(389,4,16,17,27,25,device);
+        disk([397,21,41],4,null,display,1.5);
+        break;
+      case 3:
+        monitor(410,surface,13,57,32,"#4c5765",display);
+        laptop(456,surface,32,31,device,display);
+        keys(412,surface,42,38,9,device);
+        break;
+      default:
+        laptop(426,surface,28,47,device,display);
+    }
+    const [,,mouse,mouseLight] = get("mouse");
+    const mouseHeight = furnishings.mouse === 2 ? 5 : 3;
+    box(499,surface+1,49,11,mouseHeight,12,mouse);
+    box(500,surface+mouseHeight+1,50,9,.5,10,shade(mouse,16));
+    line([[504,surface+mouseHeight+2,50],[504,surface+mouseHeight+2,54]],mouseLight,1);
+    if (furnishings.mouse === 1) line([[498,surface+2,61],[511,surface+2,61]],mouseLight,1.5);
+    if (furnishings.mic) {
+      const [,,mic, grille] = get("mic");
+      box(510,surface,17,12,2,9,mic);
+      if (furnishings.mic === 2) {
+        line([[516,surface+2,20],[516,surface+26,20],[490,surface+38,23],[481,surface+24,30]],mic,3);
+        disk([490,surface+38,23],2.5,grille);
+        box(477,surface+15,28,8,11,6,mic);
+        box(478,surface+20,34,6,5,0,grille);
+      } else {
+        box(515,surface+2,20,3,11,3,mic);
+        box(512,surface+11,19,8,12,7,mic);
+        for(let j=0;j<3;j++) line([[513,surface+16+j*2,26],[519,surface+16+j*2,26]],grille,1);
+      }
+    }
+    if (furnishings.headphones) {
+      const [,,phones,ear] = get("headphones");
+      box(392,surface,40,14,2,10,shade(phones,-30));
+      box(398,surface+2,42,3,17,3,shade(phones,-17));
+      line([[391,surface+10,47],[391,surface+21,47],[395,surface+25,47],[403,surface+25,47],[407,surface+20,47],[407,surface+10,47]],phones,3);
+      box(389,surface+6,47,5,8,5,ear);
+      box(404,surface+6,47,5,8,5,ear);
+    }
+    if (furnishings.chair) {
+      const [,,chair,seat] = get("chair");
+      line([[444,2,81],[462,2,85],[477,2,76]],"#202735",4);
+      box(460,4,75,4,20,4,"#343c48");
+      box(444,24,62,35,6,25,seat);
+      box(445,29,83,34,24,5,chair);
+      line([[447,41,66],[447,41,83]],shade(chair,17),3);
+      line([[475,41,66],[475,41,83]],shade(chair,17),3);
+      if (furnishings.chair === 1) for (let i=451;i<474;i+=4) line([[i,34,88],[i,50,88]],seat,1);
+    }
 
     const [,,metal,bulb] = get("lamp");
-    box(478,0,48,31,5,23,metal);
-    box(491,5,55,5,107,5,metal);
-    light([494,113,60],90,bulb+"43");
+    box(352,0,10,26,5,18,metal);
+    box(364,5,16,5,106,5,metal);
+    light([367,113,19],75,bulb+"43");
     if (furnishings.lamp === 2) {
-      const [x,y] = project([494,118,60]);
+      const [x,y] = project([367,118,19]);
       const lamp = ctx.createRadialGradient(x-6,y-8,2,x,y,17);
       lamp.addColorStop(0,"#fff4d0");
       lamp.addColorStop(1,bulb);
       ctx.fillStyle = lamp;ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.fill();
     } else {
-      plane([[475,107,68],[513,107,68],[506,135,62],[482,135,62]],bulb);
-      line([[475,107,68],[513,107,68]],shade(bulb,-27),3);
+      plane([[348,107,27],[386,107,27],[379,135,21],[355,135,21]],bulb);
+      line([[348,107,27],[386,107,27]],shade(bulb,-27),3);
+    }
+
+    const [,,sofa,pillow] = get("sofa");
+    box(211,0,25,135,8,66,"#392c29");
+    box(204,8,19,149,56,17,sofa);
+    box(201,8,32,155,23,52,shade(sofa,-10));
+    for (let i=0;i<3;i++) box(214+i*43,30,34,41,7,41,sofa);
+    box(201,30,30,13,16,53,shade(sofa,12));
+    box(343,30,30,13,16,53,shade(sofa,12));
+    box(228,38,37,23,24,8,pillow);
+    box(316,38,37,18,19,8,shade(pillow,-18));
+
+    const [,,winterColor,winterTrim] = get("winterfloor");
+    if (furnishings.winterfloor === 1) {
+      line([[105,0,145],[199,0,145]],"#bf9c81",2);
+      for(let i=0;i<3;i++) {
+        const x=111+i*27;
+        box(x,4,134,23,i ? 10 : 14,12,i%2 ? shade(winterColor,-19) : winterColor);
+        box(x+2,11,134,17,2,12,winterTrim);
+        for (const dx of [5,17]) disk([x+dx,4,147],3,"#26303b",winterTrim,1);
+      }
+    } else if (furnishings.winterfloor === 2) {
+      for (const [x,z,r] of [[99,137,12],[127,149,15]]) {
+        box(x,0,z,r,18,r,winterColor);
+        box(x+2,3,z+r,r-4,10,0,winterTrim);
+        box(x-1,18,z-1,r+2,3,r+2,winterColor);
+        light([x+r/2,10,z+r+1],22,winterTrim+"62");
+      }
+    } else if (furnishings.winterfloor === 3) {
+      for (const [x,z,w,h] of [[107,126,17,16],[134,135,20,20],[162,143,15,15]]) {
+        box(x,0,z,w,h,w,winterColor);
+        plane([[x-2,h,z+w],[x+w/2,h+10,z+w],[x+w+2,h,z+w]],"#f4e9e3");
+        box(x+w/2-3,4,z+w,6,8,0,winterTrim);
+      }
+    } else {
+      parcel(109,125,21,14,16,winterColor,winterTrim);
+      parcel(137,140,17,12,14,"#527c6e",winterTrim);
+      parcel(160,131,13,10,11,"#79608c",winterTrim);
     }
 
     // The table is always available, with three arrangements for its tabletop.
@@ -251,6 +512,7 @@
           <header><h2 id="th-room-title">${l("Обстановка комнаты","Room furnishings")}</h2><button class="btn ghost" type="button" aria-label="${l("Закрыть","Close")}" data-room-close>×</button></header>
           <div class="th-winter-controls">
             <p class="hint th-room-rule">${l("1 очко за каждую прибыльную реальную сделку в журнале. Демо-сделки не учитываются.","Earn 1 point per winning live trade in your journal. Demo trades do not count.")}</p>
+            <div class="th-room-sections" aria-label="${l("Раздел каталога","Catalog section")}"></div>
             <div class="th-room-preview"><canvas width="1520" height="676" aria-hidden="true"></canvas></div>
             <div class="th-room-categories" aria-label="${l("Мебель и декор","Furniture and decor")}"></div>
             <div class="th-room-options"></div>
@@ -260,11 +522,13 @@
         document.body.append(panel);
         const $ = sel => panel.querySelector(sel);
         const preview = $(".th-room-preview canvas");
+        const sectionList = $(".th-room-sections");
         const categories = $(".th-room-categories");
         const options = $(".th-room-options");
         const status = $("[data-room-status]");
         const error = $("[data-room-error]");
         const buy = $("[data-room-buy]");
+        let currentSection = "room";
         let category = catalog[0];
         let selected = state.room[category.id];
         let pending = false;
@@ -277,15 +541,33 @@
           parent.append(el);
           return el;
         }
-        const categoryButtons = catalog.map(group=>button(group.label,()=>{
-          category = group;
-          selected = state.room[group.id];
-          error.hidden = true;
-          optionsRender();
-        },categories));
+        const sectionButtons = sections.map(([id,text])=>button(text,()=>{
+          currentSection = id;
+          categoriesRender();
+          sectionButtons[sections.findIndex(([key])=>key===id)]?.focus({preventScroll:true});
+        },sectionList));
+        let categoryButtons;
         let optionButtons;
+        function categoriesRender() {
+          sectionButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(sections[i][0] === currentSection)));
+          categories.replaceChildren();
+          const visible = catalog.filter(group=>(group.section || "room") === currentSection);
+          category = visible[0];
+          selected = state.room[category.id];
+          error.hidden = true;
+          categoryButtons = visible.map(group=>({
+            group,
+            button: button(group.label,()=>{
+              category = group;
+              selected = state.room[group.id];
+              error.hidden = true;
+              optionsRender();
+            },categories)
+          }));
+          optionsRender();
+        }
         function optionsRender() {
-          categoryButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(catalog[i]===category)));
+          categoryButtons.forEach(({button,group})=>button.setAttribute("aria-pressed",String(group===category)));
           options.replaceChildren();
           optionButtons = category.options.map(([name,,color,accent],i)=>{
             const b = button(name,()=>{ selected = i; error.hidden = true; update(); },options);
@@ -315,7 +597,7 @@
             : available < cost ? l("Не хватает ","Need ") + (cost - available) + " " + l("оч.","more pts")
             : l("Купить за ","Buy for ") + cost + " " + l("оч.","pts");
           buy.disabled = pending || current || (!owned && available < cost);
-          drawRoom(preview,{...state.room,[category.id]:selected});
+          drawRoom(preview,{...state.room,[category.id]:selected},currentSection);
         }
         buy.addEventListener("click", async () => {
           pending = true;
@@ -339,7 +621,7 @@
           if (dialog === panel) dialog = null;
           if (canEdit()) shop.focus({preventScroll:true});
         });
-        optionsRender();
+        categoriesRender();
         panel.showModal();
       });
 

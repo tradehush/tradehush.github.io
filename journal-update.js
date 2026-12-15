@@ -519,19 +519,70 @@
       .replace('data-tr="demo-reset"', 'data-tr="demo-reset" ${TR.demoPhase ? "disabled" : ""}');
   }
 
-  // Decorative vector artwork, independent of price history.
+  // Decorative ribbon. Its coordinates are independent of market data.
   function ribbon() {
-    const waves = Array.from({length: 24}, (_, i) =>
-      `<path d="M-20 ${115-i*2} C125 ${110+i}, 158 ${-51+i*6}, 330 ${53+i*2} S555 ${-12+i*7}, 750 ${26+i*2}"/>`).join("");
-    const candles = [75,67,76,58,50,62,54,34,41,21,29,45,38,53,60,44,35,25,32,12].map((y,i) => {
-      const x = 225+i*23, h = 10+(i*11)%23;
-      return `<g style="--i:${i}" opacity="${i%3===1 ? .35 : .87}"><path d="M${x} ${y-8}v${h+17}" stroke="currentColor"/><rect x="${x-4}" y="${y}" width="8" height="${h}" rx="2" fill="currentColor"/></g>`;
+    const mesh = Array.from({length: 21}, (_,i) =>
+      `<path d="M-25 ${97+i} C130 ${106-i*4} 166 ${-86+i*8} 355 ${58+i*2} S565 ${-58+i*7} 755 ${32+i*3}"/>`).join("");
+    const bars = [85,73,62,70,55,43,51,66,59,46,31,42,50,37,24,34,41].map((y,i) => {
+      const h = 16+(i*17)%27, x = 119+i*31;
+      return `<g style="--i:${i}" opacity="${i%3===1 ? .57 : 1}">
+        <g transform="translate(${x} ${y})">
+          <path d="M1 -13V${h+12}" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M-7 0l11 2v${h}l-11 -2Z" fill="url(#th-glass)"/>
+          <path d="M4 2l5 -4v${h}l-5 4Z" fill="currentColor"/>
+          <path d="M4 2l5 -4v${h}l-5 4Z" fill="black" opacity=".42"/>
+          <path d="M-7 0l5 -4 11 2 -5 4Z" fill="url(#th-cut)"/>
+          <path d="M-7 ${h}V0l11 2" stroke="white" opacity=".53" fill="none" stroke-width=".8"/>
+        </g></g>`;
     }).join("");
     return `<svg aria-hidden="true" focusable="false" viewBox="0 0 720 130" preserveAspectRatio="none" class="th-ribbon">
-      <g class="th-wave" fill="none" stroke="currentColor" stroke-width=".85" opacity=".37">${waves}</g>
-      <g class="th-candles">${candles}</g>
-      <path class="th-trace" pathLength="1" fill="none" stroke="currentColor" stroke-width="2.2" d="M-20 110 C130 120 160 -38 330 60 S550 -2 750 35"/>
+      <defs>
+        <linearGradient id="th-glass" x2=".28" y2="1">
+          <stop stop-color="currentColor"/><stop offset=".46" stop-color="currentColor" stop-opacity=".85"/>
+          <stop offset="1" stop-color="currentColor" stop-opacity=".24"/>
+        </linearGradient>
+        <linearGradient id="th-cut"><stop stop-color="white"/><stop offset="1" stop-color="currentColor"/></linearGradient>
+      </defs>
+      <g class="th-back"><g class="th-wave" fill="none" stroke="currentColor" stroke-width=".85" opacity=".43">${mesh}</g></g>
+      <g class="th-candles">${bars}</g>
+      <g class="th-front" fill="none" stroke="currentColor">
+        <path class="th-trace" pathLength="1" stroke-width="1.8" d="M-20 38 C125 3 191 152 338 92 S546 1 742 79"/>
+        <path opacity=".38" d="M-20 42 C125 7 191 167 338 95 S546 15 742 82"/>
+        <circle cx="338" cy="92" r="4" fill="white" stroke-width="2"/>
+      </g>
     </svg>`;
+  }
+
+  function bindDepth(head,art) {
+    const fine = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
+    let frame = 0;
+    head.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "touch" || !e.isPrimary || e.target.closest("button,input,select,a") ||
+          matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const offset = e.clientX < innerWidth/2 ? -7 : 7;
+      art.querySelectorAll(".th-back,.th-candles,.th-front").forEach((el,i) => {
+        el.animate?.([{translate:"0px"}, {translate:offset*[-.6,1,1.6][i]+"px",offset:.32}, {translate:"0px"}],
+          {duration:560,easing:"ease-in-out"});
+      });
+    }, {passive:true});
+    head.addEventListener("pointermove", e => {
+      if (!fine.matches || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!art.isConnected) return;
+        const box = head.getBoundingClientRect();
+        const x = (e.clientX-box.left)/box.width-.5;
+        const y = (e.clientY-box.top)/box.height-.5;
+        art.style.setProperty("--dx", (x*38).toFixed(1)+"px");
+        art.style.setProperty("--dy", (y*13).toFixed(1)+"px");
+      });
+    });
+    head.addEventListener("pointerleave", () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      art.style.removeProperty("--dx");
+      art.style.removeProperty("--dy");
+    });
   }
   let previousPage, previousLeft, cachedArt;
   function motion(nav) {
@@ -558,6 +609,7 @@
         art.className = "th-art";
         art.innerHTML = cachedArt ||= ribbon();
         head.append(art);
+        bindDepth(head,art);
       }
       if (!changed || reduced) return;
       sheet.querySelectorAll(".th-art").forEach(el => el.classList.add("th-enter"));

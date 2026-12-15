@@ -239,7 +239,7 @@ button.review-shot { cursor: zoom-in }
 @keyframes th-photo { from { opacity: .25; transform: scale(.978) } }
 @media (prefers-reduced-motion: no-preference) {
   .th-enter .th-wave { transform-origin: center; animation: th-fan 1.15s cubic-bezier(.17,.8,.24,1) both }
-  .th-enter .th-candles g { transform-box: fill-box; transform-origin: center; animation: th-wick .61s cubic-bezier(.15,.83,.3,1.3) calc(.16s + var(--i)*.042s) backwards }
+  .th-enter .th-candles > g { transform-box: fill-box; transform-origin: center; animation: th-wick .61s cubic-bezier(.15,.83,.3,1.3) calc(.16s + var(--i)*.042s) backwards }
   .th-enter .th-trace { stroke-dasharray: 1; animation: th-ink 1.52s ease-out backwards }
   .review-shot, .review-instrument { animation: th-photo .27s ease-out }
   #sheet .review-thumb { transition: transform .24s, border-color .2s }
@@ -285,4 +285,43 @@ button.review-shot { cursor: zoom-in }
 }
 @media(min-width:921px) and (max-width:1100px) {
   #nav-items .nav-b { font-size:13px; padding-inline:6px; gap:4px }
+}
+
+/* Layered light on the decorative header. Keep the data plane stationary. */
+.th-art { --dx:0px; --dy:0px }
+.th-ribbon { opacity:.96 }
+.th-candles { filter:drop-shadow(3px 6px 3px #0004) }
+.th-front { filter:drop-shadow(0 0 4px currentColor) }
+#sheet .kpis > .kpi {
+  box-shadow:inset 0 1px 0 #ffffff0a,0 5px 12px #0000000a;
+}
+@keyframes th-glint {
+  from { transform:translateX(-110%) skewX(-24deg) }
+  to { transform:translateX(330%) skewX(-24deg) }
+}
+@keyframes th-rise {
+  from { opacity:0; transform:translateY(12px) scale(.93) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .th-back,.th-candles,.th-front { transition:transform .52s cubic-bezier(.2,.72,.25,1) }
+  .th-back { transform:translate(calc(-.52 * var(--dx)),calc(-.55 * var(--dy))) }
+  .th-candles { transform:translate(var(--dx),var(--dy)) }
+  .th-front { transform:translate(calc(1.7 * var(--dx)),calc(1.35 * var(--dy))) }
+  .th-enter .th-front { animation:th-rise .76s ease-out backwards }
+  .th-enter::after {
+    content:""; position:absolute; inset:0 auto 0 0; width:38%;
+    background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 15%,transparent),transparent);
+    animation:th-glint 1.65s .22s ease-in-out both;
+  }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  #sheet .kpis > .kpi { transition:transform .23s,border-color .23s,box-shadow .3s }
+  #sheet .kpis > .kpi:hover {
+    transform:translateY(-3px);
+    border-color:color-mix(in srgb,var(--accent) 45%,var(--line));
+    box-shadow:inset 0 2px 0 color-mix(in srgb,var(--accent) 32%,transparent),inset 0 22px 40px -24px color-mix(in srgb,var(--accent) 21%,transparent),0 10px 18px #0002;
+  }
+}
+@media(max-width:760px) {
+  #sheet[data-th-view="today"] .th-art { height:clamp(58px,19vw,90px); width:57% }
 }

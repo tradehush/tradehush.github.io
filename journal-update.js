@@ -433,59 +433,101 @@
   }
 
   // Runs inside the authorized app with its own local simulation and market registry.
+  async function demoMarketRequest(symbol, kind, tf, limit, provider) {
+    const cfg=window.SB_CONFIG;
+    const client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:false}});
+    const {data:{session}}=await client.auth.getSession();
+    if(!session) throw Error("Session unavailable");
+    const q=new URLSearchParams({symbol,kind,tf:tf||"1m",limit:String(limit||2),provider:provider||""});
+    const response=await fetch(cfg.SUPABASE_URL+"/functions/v1/demo-market-data?"+q,{headers:{apikey:cfg.SUPABASE_ANON_KEY,Authorization:"Bearer "+session.access_token},signal:AbortSignal.timeout(11000)});
+    if(!response.ok)throw Error("Market data "+response.status);
+    return response.json();
+  }
+
   async function trDemoStart() {
     if (TR.tab !== "demo" || TR.demoPhase === "loading") return;
     clearInterval(TR.timer);
     const session = TR.demoSession = {};
-    const current = () => TR.demoSession === session && TR.demo && TR.tab === "demo";
-    TR.demo = true;
-    TR.acc = TR.key = "demo";
+    TR.demo = true; TR.acc = TR.key = "demo"; TR.view="up";
     TR.armed = TR.idem = TR.pick = null;
-    TR.mk.clear();
-    TR.px.clear();
-    TR.down = 0;
-    TR.sym = canonSym(TR.sym || S.jsym || "BTCUSDT");
-    const state = demoSt();
-    TR.accs = [demoAccount()];
-    TR.pos = state.pos.map(demoPosOut);
-    TR.ord = state.ord.map(demoOrdOut);
-    TR.demoPhase = "loading";
-    renderSheet();
-    // Public data only. Do not send an account key or change a real account's status.
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
-    session.cancel = () => controller.abort();
-    const read = async path => {
-      const response = await fetch(UPS + path, { signal: controller.signal, credentials: "omit", headers: { Accept: "application/json" } });
-      if (!response.ok) throw Error("Market data " + response.status);
-      return response.json();
-    };
-    try {
-      const markets = arr(await read("/v2/markets"));
-      if (!current()) return;
-      const available = markets.filter(m => m?.id != null && m.config?.baseAsset && !m.settings?.isClosed);
-      if (!available.length) throw Error("No markets");
-      for (const {config} of available) upAdd(config.baseAsset, config.category === "crypto" ? "c" : "s", config.description);
-      const market = available.find(m => m.config.baseAsset === instr(TR.sym)?.base)
-        || available.find(m => m.config.baseAsset === "BTC") || available[0];
-      const ids = new Set([market.id, ...TR.pos.map(p => p.market), ...TR.ord.map(o => o.market)]);
-      const prices = await Promise.all([...ids].map(async id => {
-        const quote = await read("/v2/markets/" + encodeURIComponent(id));
-        const price = f9(quote?.state?.indexPrice);
-        if (!Number.isFinite(price) || price <= 0 || String(quote.id) !== String(id)) throw Error("Invalid quote");
-        return [id, price];
+    TR.mk.clear(); TR.px.clear(); TR.down = 0;
+    const state=demoSt();
+    const bases=["BTC","ETH","SOL","BNB","XRP","DOGE","ADA","AVAX","LINK","LTC","DOT","BCH","TRX"];
+    const market=(base,id)=>({id,config:{baseAsset:base,quoteAsset:"USDT",category:"crypto",description:base+"/USDT"},settings:{maxLeverageByAccount:{demo:"1000000000"}}});
+    for(const base of bases)TR.mk.set(base,market(base,"thspot:"+base+"USDT"));
+    // Preserve legacy positions and orders; never guess an unknown market identifier.
+    const legacy=new Map();
+    for(const p of state.pos){
+      const x=instr(p.sym);
+      if(x?.cat==="c"&&bases.includes(x.base))legacy.set(p.market,x.base);
+    }
+    for(const o of state.ord){
+      const x=instr(o.sym);
+      if(x?.cat==="c"&&bases.includes(x.base))legacy.set(o.market,x.base);
+      else if(o.pos){const p=state.pos.find(p=>String(p.idx)===String(o.pos));if(p&&legacy.has(p.market))legacy.set(o.market,legacy.get(p.market));}
+    }
+    // Old Upscale positions stay separate from the new spot instruments.
+    TR.demoLegacy=legacy;
+    TR.sym=canonSym(TR.sym||S.jsym||"BTCUSDT");
+    if(!trMarket(TR.sym))TR.sym="BTCUSDT";
+    TR.accs=[demoAccount()];TR.pos=state.pos.map(demoPosOut);TR.ord=state.ord.map(demoOrdOut);
+    TR.demoPhase="loading";renderSheet();
+    try{
+      await trRefresh(1);
+      if(TR.demoSession!==session||TR.tab!=="demo")return;
+      TR.demoPhase="";
+    }catch(error){if(TR.demoSession!==session)return;TR.demoPhase="offline";}
+    if($("#tr-root"))renderSheet();
+  }
+
+  function patchSpotDemo(code){
+    const refresh='async function trRefresh(full) {';
+    const guards=['const demoPx = id => TR.px.get(id);',refresh,'async function demoApi(path, opt = {}) {','async function trChartMount() {','async function trChartTick() {'];
+    if(!guards.every(x=>code.includes(x)))return code;
+    return code
+      .replace('const demoPx = id => TR.px.get(id);','const demoPx = id => TR.demo && (TR.demoPhase || Date.now()-(TR.demoTimes?.get(id)||0)>30000) ? undefined : TR.px.get(id);')
+      .replace(refresh,refresh+`
+  if(TR.demo){
+    const session=TR.demoSession;
+    if(!session)throw Error("Demo session unavailable");
+    if(session.refresh)return session.refresh;
+    session.refresh=(async()=>{
+      const state=demoSt();
+      const ids=[...new Set([trMarket(TR.sym)?.id,...state.pos.map(p=>p.market),...state.ord.map(o=>o.market)].filter(Boolean))];
+      TR.demoTimes ||= new Map(); TR.demoProviders ||= new Map();
+      const results=await Promise.allSettled(ids.map(async id=>{
+        if(typeof id!=="string"||!/^thspot:[A-Z0-9]+USDT$/.test(id))throw Error("Legacy market");
+        const symbol=id.slice(7);
+        const j=await window.TradeHushJournal.demoMarketRequest(symbol,"quote","1m",1,"");
+        if(j.symbol!==symbol||!Number.isFinite(j.price)||j.price<=0||Math.abs(Date.now()-j.tradeTime)>30000)throw Error("Stale quote");
+        return {id,j};
       }));
-      if (!current()) return;
-      for (const m of available) TR.mk.set(m.config.baseAsset, m);
-      for (const [id, price] of prices) TR.px.set(id, price);
-      TR.sym = trSymOf(market);
-      TR.accs = [demoAccount()];
-      TR.demoPhase = "";
-    } catch (error) {
-      if (!current()) return;
-      TR.demoPhase = "offline";
-    } finally { clearTimeout(timeout); }
-    if ($("#tr-root")) renderSheet();
+      if(!TR.demo||TR.demoSession!==session)return;
+      for(let i=0;i<ids.length;i++){
+        const r=results[i],id=ids[i];
+        if(r.status==="fulfilled"){const j=r.value.j;TR.px.set(id,j.price);TR.demoTimes.set(id,j.tradeTime);TR.demoProviders.set(id,j.source);}
+        else{TR.px.delete(id);TR.demoTimes.delete(id);TR.demoProviders.delete(id);}
+      }
+      TR.pos=state.pos.map(demoPosOut);TR.ord=state.ord.map(demoOrdOut);
+      const active=trMarket(TR.sym)?.id;
+      if(!TR.px.has(active)){trSetDown(true);throw Error("Demo quotes unavailable");}
+      trSetDown(false);TR.accs=[demoAccount()];
+    })();
+    try{return await session.refresh;}finally{session.refresh=null;}
+  }`)
+      .replace('async function demoApi(path, opt = {}) {','async function demoApi(path, opt = {}) {\n  if ((opt.method === "POST" || opt.method === "PATCH") && TR.demoPhase) demoErr("market_price_unavailable");')
+      .replace('if (path === "/positions/demo/close-all" && m === "POST") {','if (path === "/positions/demo/close-all" && m === "POST") { if(st.pos.some(p=>demoPx(p.market)==null))demoErr("market_price_unavailable");')
+      .replace('if (st.pos.length && st.bal + demoUpnl(st) <= 0)', 'if (st.pos.length && st.pos.every(p=>demoPx(p.market)!=null) && st.bal + demoUpnl(st) <= 0)')
+      .replace('if (TR.view === "tv") {','if (!TR.demo && TR.view === "tv") {')
+      .replace('data = await fetchKlines(TR.sym, TR.tf, 1000, "up");','data = TR.demo ? await window.TradeHushJournal.demoMarketRequest(TR.sym,"candles",TR.tf,200,TR.demoProviders?.get(trMarket(TR.sym)?.id)) : await fetchKlines(TR.sym, TR.tf, 1000, "up");')
+      .replace('rows = await fetchUpscale(x.base, TR.tf, 2);','rows = TR.demo ? (await window.TradeHushJournal.demoMarketRequest(TR.sym,"candles",TR.tf,2,TR.demoProviders?.get(trMarket(TR.sym)?.id))).rows : await fetchUpscale(x.base, TR.tf, 2);')
+      .replace('Цены настоящие, с Upscale.','Цены спотового рынка Binance / Bybit.')
+      .replace('График Upscale</button>','${TR.demo ? "График рынка" : "График Upscale"}</button>')
+      .replace('if (a === "view") { TR.view = k;','if (a === "view") { if(TR.demo)return; TR.view = k;')
+      .replace('if (pollSession !== TR.demoSession || !TR.key || TR.demoPhase) return;','if (pollSession !== TR.demoSession || !TR.key || TR.demoPhase) return;')
+      .replace('if (document.hidden || TR.drag) return;','if (document.hidden || TR.drag) return; if(TR.demo && TR.demoSession?.refresh)return;')
+      .replace('if (TR.view === "up" && TR.main) await trChartTick();','if (TR.view === "up" && TR.main) await trChartTick();')
+      .replace('if (TR.demo && TR.demoPhase) { trChartMount(); return; }','if (TR.demo && TR.demoPhase) { if(TR.demoPhase==="offline"){clearInterval(TR.timer);TR.timer=setInterval(()=>{if(TR.demo&&TR.tab==="demo"&&$("#tr-root"))trDemoStart();else clearInterval(TR.timer);},15000);} return; }');
   }
 
   function demoStatus(phase) {
@@ -828,7 +870,7 @@
         partial:rows.some(x=>!Number.isFinite(x.pnl)),streak:last.length===2&&last.every(x=>(x.r??x.pnl)<0),
         error:common(t=>t.mistakes,MIST),feel:common(t=>t.emo?.in,EMO)};
     });`);
-    return patchRoutes(patchDemoTradingView(patchDemoStartup(updated)));
+    return patchRoutes(patchSpotDemo(patchDemoStartup(updated)));
   }
 
   function emptyJournalText() {
@@ -838,6 +880,6 @@
   window.TradeHushJournal = {
     redBlack, renderTradePicker, mountTradePicker, guardPhotoUploads, applyTo,
     filterRows, sourceRows, currentScope, chartScope, isDemo, renderFilters,
-    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, bindWheel, showWheel, demoStatus, demoChartNote, showChartError, openTradingView,
+    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, bindWheel, showWheel, demoStatus, demoChartNote, showChartError, openTradingView, demoMarketRequest,
   };
 })();

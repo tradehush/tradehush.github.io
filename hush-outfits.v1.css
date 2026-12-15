@@ -1,0 +1,53 @@
+/* Outfits follow the mascot’s proportions in chat and on the home screen. */
+:root:is([data-hush-look=glasses],[data-hush-look=pilot],[data-hush-look=scarf]) :is(.ha-face,.th-hush)::after,
+:root[data-hush-look=glasses] :is(.ha-face,.th-hush)::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+:root[data-hush-look=glasses] :is(.ha-face,.th-hush)::before {
+  inset:32% auto auto 28%;
+  width:20%;height:17%;
+  border-radius:38%;
+  border:1px solid #d6e5f3;
+  box-shadow:0 1px 3px #000b;
+  background:linear-gradient(148deg,#e4f6ff4f,transparent 58%);
+}
+:root[data-hush-look=glasses] :is(.ha-face,.th-hush)::after {
+  inset:32% auto auto 51%;
+  width:20%;height:17%;
+  border-radius:38%;
+  border:1px solid #d6e5f3;
+  box-shadow:0 1px 3px #000b,-5px 0 0 -4px #d6e5f3;
+  background:linear-gradient(148deg,#e4f6ff4f,transparent 58%);
+}
+:root[data-hush-look=pilot] :is(.ha-face,.th-hush)::after {
+  inset:28% auto auto 24%;width:52%;height:18%;
+  border-radius:26% 26% 42% 42%;
+  border:1px solid #b8f5ff;
+  background:linear-gradient(144deg,#d9ffffb8,#1084b42e 40%,#063751c4 78%);
+  box-shadow:0 2px 6px #000a,inset 0 1px #fff8;
+}
+:root[data-hush-look=scarf] :is(.ha-face,.th-hush)::after {
+  inset:60% auto auto 29%;width:43%;height:24%;
+  clip-path:polygon(0 6%,44% 15%,100% 0,95% 35%,75% 48%,81% 100%,62% 89%,52% 47%,12% 39%);
+  background:repeating-linear-gradient(102deg,#ad3d44 0 4%,#bd5059 4% 8%);
+  filter:drop-shadow(0 2px 2px #0008);
+}
+:root[data-hush-look=shades] :is(.ha-face,.th-hush)::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  inset:32% auto auto 24%;
+  width:52%;
+  height:17%;
+  border-radius:21% 21% 40% 40%;
+  border:1px solid #6f7a8a;
+  box-sizing:border-box;
+  background:linear-gradient(147deg,#707f9a 1%,#161d2a 36%,#05070a 68%);
+  clip-path:polygon(0 0,100% 0,96% 86%,80% 100%,59% 80%,52% 47%,48% 47%,41% 80%,20% 100%,4% 86%);
+  box-shadow:0 2px 6px #000b;
+}

@@ -13,9 +13,16 @@ var LOOK_PRESETS = {
   paper: { n: "Бумага", bg: "#F3EEE4", panel: "#FBF8F2", ink: "#1E1B16", accent: "#2F5D50" },
   light: { n: "Светлая", bg: "#EEF1F5", panel: "#FFFFFF", ink: "#141821", accent: "#3B5BDB" }
 };
-function lookGet() { try { return JSON.parse(localStorage.getItem("th.look") || "null") || {}; } catch (e) { return {}; } }
+function lookGet() {
+  var seasonal = window.TradeHushWinter;
+  var defaults = seasonal?.palette() || {};
+  try {
+    var saved = JSON.parse(localStorage.getItem(seasonal?.appearanceKey() || "th.look") || "null");
+    return saved && Object.keys(saved).length ? saved : defaults;
+  } catch (e) { return defaults; }
+}
 function lookApply(l) {
-  l = window.TradeHushWinter?.palette() || l || lookGet();
+  l = l || lookGet();
   var d = document.documentElement, st = d.style, p = LOOK_PRESETS[l.preset] || LOOK_PRESETS.classic;
   var rgb = function (h) { h = String(h).replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); var n = parseInt(h, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   var mix = function (a, b, t) { var x = rgb(a), y = rgb(b); return "#" + x.map(function (v, i) { return ("0" + Math.round(v * t + y[i] * (1 - t)).toString(16)).slice(-2); }).join(""); };

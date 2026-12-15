@@ -1,0 +1,82 @@
+.th-tree {
+  background: linear-gradient(125deg,color-mix(in srgb,var(--accent) 10%,var(--panel)),var(--panel) 70%);
+}
+.th-tree-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.th-tree-heading h2 { font-size: 19px; margin: 0; }
+.th-tree-heading button { min-height: 44px; }
+.th-tree-layout {
+  display: grid;
+  grid-template-columns: minmax(0,300px) minmax(0,1fr);
+  align-items: center;
+  gap: 14px 24px;
+  margin-top: 10px;
+}
+.th-tree-visual {
+  width: min(100%,300px);
+  margin-inline: auto;
+  padding: 4px 0;
+  background: radial-gradient(ellipse at 50% 46%,#385e5366,transparent 71%);
+}
+.th-tree-stage { position: relative; }
+.th-tree-stage canvas { display: block; width: 100%; height: auto; }
+.th-tree-ornaments { position: absolute; inset: 0; pointer-events: none; }
+.th-tree-ball {
+  position: absolute;
+  transform: translate(-50%,-50%) scale(var(--ball-scale,1));
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+}
+.th-tree-ball::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1px solid #fff9;
+  background: radial-gradient(circle at 34% 26%,#fff 0%,var(--ball-color) 31%,color-mix(in srgb,var(--ball-color) 53%,#212235) 92%);
+  box-shadow: 0 2px 6px #10121a6e;
+}
+.th-tree-ball::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 4px;
+  top: 5px;
+  left: calc(50% - 3px);
+  border-radius: 1px;
+  background: #d6ba87;
+}
+.th-tree-turn { display: flex; justify-content: center; gap: 10px; }
+.th-tree-turn button { min-width: 44px; min-height: 44px; font-size: 21px; }
+.th-tree-details { min-width: 0; }
+.th-tree-details ul { list-style: none; display: grid; gap: 5px; padding: 0; margin: 0; }
+.th-tree-details li { min-width: 0; border-top: 1px solid var(--line); padding-inline: 5px; }
+.th-tree-details small { display: block; margin: 0 0 6px 6px; color: var(--muted); overflow-wrap: anywhere; }
+.th-tree-entry {
+  min-height: 40px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.th-tree-entry:hover { color: var(--accent); }
+.th-tree-profit { color: var(--up); }
+.th-tree-dialog select { width: 100%; }
+
+@media (max-width: 560px) {
+  .th-tree-layout { grid-template-columns: minmax(0,1fr); gap: 6px; }
+}

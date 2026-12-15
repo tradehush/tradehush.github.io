@@ -296,6 +296,7 @@
         openView("@practiceWheel");
       }, () => { closeMenus(); openView("@life"); });
       function renderSheet() {
+        if (S.current !== "@today") window.TradeHushTree?.unmount();
         if (S.current === "@life") {
           renderNav();
           $("#app").classList.add("editing");
@@ -1095,10 +1096,38 @@
       'avgW: wins.length ? sw / wins.length : null, avgL: losses.length ? sl / losses.length : null, unitR: allR || !allP,',
       'avgW: upValues.length ? sw / upValues.length : null, avgL: downValues.length ? sl / downValues.length : null, unitR: allR,'
     );
-    updated = updated.replace(
-      /(function lookApply\(l\)\s*\{\s*)l = l \|\| lookGet\(\);/,
-      '$1l = window.TradeHushWinter?.palette() || l || lookGet();'
-    );
+    updated = updated
+      .replace(/function lookGet\(\)\s*\{[^\n]+\}/, () => `function lookGet() {
+        const seasonal = window.TradeHushWinter;
+        const defaults = seasonal?.palette() || {};
+        try {
+          const value = JSON.parse(localStorage.getItem(seasonal?.appearanceKey() || "th.look") || "null");
+          return value && Object.keys(value).length ? value : defaults;
+        } catch { return defaults; }
+      }`)
+      .replace('localStorage.setItem("th.look", JSON.stringify(cur))', 'localStorage.setItem(window.TradeHushWinter?.appearanceKey() || "th.look", JSON.stringify(cur))')
+      .replace('for (const k of Object.keys(cur)) delete cur[k]; changed = true;', 'for (const k of Object.keys(cur)) delete cur[k]; Object.assign(cur, window.TradeHushWinter?.palette()); changed = true;')
+      .replace('else if (S.current === "@today") renderToday(sheet);', `else if (S.current === "@today") {
+        renderToday(sheet);
+        window.TradeHushTree?.mount({
+          sheet, user: store.me,
+          active: () => S.loaded && !locked() && !S.viewing && S.current === "@today",
+          trades() {
+            const rows = [];
+            for (const [sid, strategy] of S.docs) {
+              for (const trade of strategy.trades || []) {
+                const pnl = tradePnl(trade);
+                if (!trade.id || !Number.isFinite(pnl) || pnl <= 0) continue;
+                const demo = window.TradeHushJournal.isDemo({ t: trade, d: strategy });
+                rows.push({ sid, id: trade.id, symbol: trade.sym, title: strategy.title, pnl,
+                  date: tradeTime(trade, "out"), demo, currency: demo ? "USD" : (jcfg().cur || "USDT") });
+              }
+            }
+            return rows.sort((a,b) => b.date - a.date);
+          },
+          open: (sid, id) => tradeEditor(sid, id)
+        });
+      }`);
     return patchMusic(patchRoutes(patchSpotDemo(patchDemoStartup(updated))));
   }
 

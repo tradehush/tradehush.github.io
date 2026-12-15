@@ -17,17 +17,16 @@
 }
 
 html[data-winter] {
-  background: radial-gradient(ellipse at 9% 0%, #27433e 0%, transparent 58%),
-              radial-gradient(ellipse at 105% 88%, #392328 0%, transparent 60%), var(--bg);
+  background: radial-gradient(ellipse at 9% 0%, color-mix(in srgb,var(--accent) 15%,transparent), transparent 58%),
+              radial-gradient(ellipse at 105% 88%, #ae64662e, transparent 60%), var(--bg);
   background-attachment: fixed;
 }
-html[data-winter]::before { display: none; }
 html[data-winter] body { background: transparent; }
 html[data-winter] :is(#mainnav,.sheet,.gate-box) {
   border-color: color-mix(in srgb, var(--accent) 27%, var(--panel));
 }
 html[data-winter] :is(#mainnav,.th-winter-dialog) {
-  background-image: linear-gradient(116deg, #22423a 0%, transparent 49%, #41272b 100%);
+  background-image: linear-gradient(116deg, color-mix(in srgb,var(--accent) 13%,transparent), transparent 49%, #ae646628);
 }
 html[data-winter] #mainnav {
   box-shadow: inset 0 -1px #f4cbaa37, 0 5px 25px #070d1154;
@@ -35,8 +34,8 @@ html[data-winter] #mainnav {
 html[data-winter] #sheet .sheet-head {
   position: relative;
   background-image:
-    radial-gradient(ellipse at 9% 0%, #22463c 0%, transparent 63%),
-    radial-gradient(ellipse at 100% 0%, #4a2d32 0%, transparent 61%);
+    radial-gradient(ellipse at 9% 0%, color-mix(in srgb,var(--accent) 14%,transparent), transparent 63%),
+    radial-gradient(ellipse at 100% 0%, #ae646626, transparent 61%);
 }
 html[data-winter] #sheet .sheet-head::after {
   content: "";
@@ -79,14 +78,14 @@ html[data-winter-snow] #th-winter-snow { display: block; }
 #th-winter-snow span {
   position: absolute;
   left: var(--x);
-  top: -8px;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: #e8f7ff;
-  box-shadow: 0 0 5px #abd9ec88;
+  top: -16px;
+  color: #e8f7ff;
+  font: var(--size)/1 system-ui,sans-serif;
+  text-shadow: 0 0 3px #4e829d, 0 0 6px #abd9ec88;
   animation: th-snowfall var(--duration) linear var(--delay) infinite;
 }
+#th-winter-snow span::before { content: "❄︎"; }
+#th-winter-snow span:nth-child(4n)::before { content: "❅"; }
 #th-winter-snow span:nth-child(3n) { opacity: .56; }
 @keyframes th-snowfall {
   0% { transform: translate3d(-12px,-12px,0); }

@@ -18,7 +18,10 @@
     visibility: Number.isFinite(saved?.visibility) ? Math.min(100, Math.max(0, saved.visibility)) : 42,
     outfit: outfitOptions.some(([value]) => value === saved?.outfit) ? saved.outfit : "hat",
   };
-  window.TradeHushWinter = { palette: () => prefs.enabled ? theme : null };
+  window.TradeHushWinter = {
+    palette: () => prefs.enabled ? { ...theme } : null,
+    appearanceKey: () => prefs.enabled ? "th.winter.look" : "th.look",
+  };
 
   function updateRoot() {
     root.toggleAttribute("data-winter", prefs.enabled);
@@ -41,7 +44,7 @@
       const flake = document.createElement("span");
       flake.style.setProperty("--x", (i * 37 % 101) + "%");
       flake.style.setProperty("--y", (i * 59 % 99) + "%");
-      flake.style.setProperty("--size", (2 + i % 4) + "px");
+      flake.style.setProperty("--size", (7 + i % 6) + "px");
       flake.style.setProperty("--duration", (13 + i * 7 % 14) + "s");
       flake.style.setProperty("--delay", (-i * 11 % 29) + "s");
       snow.append(flake);

@@ -1,0 +1,14 @@
+#ha .ha-launch {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+#ha .ha-launch[data-hush-position] {
+  inset: var(--hush-y) auto auto var(--hush-x);
+}
+#ha .ha-launch[data-hush-dragging] {
+  cursor: grabbing;
+  transition: none;
+}
+#ha .ha-launch img { pointer-events: none; }

@@ -1095,6 +1095,10 @@
       'avgW: wins.length ? sw / wins.length : null, avgL: losses.length ? sl / losses.length : null, unitR: allR || !allP,',
       'avgW: upValues.length ? sw / upValues.length : null, avgL: downValues.length ? sl / downValues.length : null, unitR: allR,'
     );
+    updated = updated.replace(
+      /(function lookApply\(l\)\s*\{\s*)l = l \|\| lookGet\(\);/,
+      '$1l = window.TradeHushWinter?.palette() || l || lookGet();'
+    );
     return patchMusic(patchRoutes(patchSpotDemo(patchDemoStartup(updated))));
   }
 

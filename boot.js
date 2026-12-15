@@ -15,7 +15,7 @@ var LOOK_PRESETS = {
 };
 function lookGet() { try { return JSON.parse(localStorage.getItem("th.look") || "null") || {}; } catch (e) { return {}; } }
 function lookApply(l) {
-  l = l || lookGet();
+  l = window.TradeHushWinter?.palette() || l || lookGet();
   var d = document.documentElement, st = d.style, p = LOOK_PRESETS[l.preset] || LOOK_PRESETS.classic;
   var rgb = function (h) { h = String(h).replace("#", ""); if (h.length === 3) h = h.replace(/./g, "$&$&"); var n = parseInt(h, 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   var mix = function (a, b, t) { var x = rgb(a), y = rgb(b); return "#" + x.map(function (v, i) { return ("0" + Math.round(v * t + y[i] * (1 - t)).toString(16)).slice(-2); }).join(""); };
@@ -32,6 +32,7 @@ function lookApply(l) {
   var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", bg);
 }
 lookApply();
+addEventListener("tradehush:winter", function () { lookApply(); });
 
   var en = document.documentElement.lang === "en", l = null;
   try { l = localStorage.getItem("setup-book.lang"); } catch (e) {}

@@ -161,6 +161,8 @@
     }
   }, true);
 
+  const reduceMotion = () => document.documentElement.dataset.thMotion === "quiet" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
   let wheelOpen, lifeOpen, wheelState;
   let wheelListenerBound = false;
   function bindWheel(open, openLife) {
@@ -260,7 +262,7 @@
       const won = draw < chance, delta = (won ? b : 0)-a;
       const start = session.angle;
       session.angle = (360-draw*360)%360;
-      const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 2700;
+      const duration = reduceMotion() ? 0 : 2700;
       session.before = state.balance;
       session.until = Date.now()+duration;
       session.result = { won, delta };
@@ -700,10 +702,10 @@
     buddy.append(portrait,document.createElement("i"),document.createElement("i"));
     row.append(buddy);
     portrait.src = "hush.webp";
-    const quiet = matchMedia("(prefers-reduced-motion: reduce)");
+    const quiet = reduceMotion;
     let pending = 0;
     head.addEventListener("pointermove", e => {
-      if (e.pointerType !== "mouse" || quiet.matches || pending) return;
+      if (e.pointerType !== "mouse" || quiet() || pending) return;
       pending = requestAnimationFrame(() => {
         pending = 0;
         if (!buddy.isConnected) return;
@@ -721,7 +723,7 @@
       buddy.style.removeProperty("--gaze-y");
     });
     head.addEventListener("pointerdown", e => {
-      if (quiet.matches || !e.isPrimary || e.target.closest("button,a,input,select")) return;
+      if (quiet() || !e.isPrimary || e.target.closest("button,a,input,select")) return;
       const b = buddy.getBoundingClientRect();
       if (e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom) return;
       buddy.animate?.([{transform:"none"},{transform:"rotate(-8deg) scaleY(.93)"},
@@ -734,7 +736,7 @@
     let frame = 0;
     head.addEventListener("pointerdown", e => {
       if (e.pointerType !== "touch" || !e.isPrimary || e.target.closest("button,input,select,a") ||
-          matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          reduceMotion()) return;
       const offset = e.clientX < innerWidth/2 ? -7 : 7;
       art.querySelectorAll(".th-back,.th-candles,.th-front").forEach((el,i) => {
         el.animate?.([{translate:"0px"}, {translate:offset*[-.6,1,1.6][i]+"px",offset:.32}, {translate:"0px"}],
@@ -742,7 +744,7 @@
       });
     }, {passive:true});
     head.addEventListener("pointermove", e => {
-      if (!fine.matches || frame) return;
+      if (!fine.matches || reduceMotion() || frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         if (!art.isConnected) return;
@@ -768,7 +770,7 @@
     if (!page || !sheet) return;
     const left = active.getBoundingClientRect().left;
     const changed = page !== previousPage;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = reduceMotion();
     if (changed && previousLeft != null && !reduced && matchMedia("(min-width: 921px)").matches && active.animate && active.offsetWidth) {
       const distance = Math.min(140, Math.max(-140, previousLeft-left));
       active.animate([{transform:`translateX(${distance}px)`,opacity:0},{transform:"translateX(0)",opacity:1}],

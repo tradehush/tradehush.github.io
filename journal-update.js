@@ -553,6 +553,49 @@
     </svg>`;
   }
 
+  // Lightweight Blender render. Only the eyes and greeting need to move.
+  function mountHush(head) {
+    const row = head.querySelector(".jkpis");
+    if (!row || head.querySelector(".pause-banner,.th-hush") || !head.querySelector(".head-top button")) return;
+    const buddy = document.createElement("span");
+    buddy.className = "th-hush";
+    buddy.setAttribute("aria-hidden","true");
+    const portrait = new Image();
+    portrait.alt = "";
+    portrait.onload = () => buddy.classList.add("ready");
+    portrait.onerror = () => buddy.remove();
+    buddy.append(portrait,document.createElement("i"),document.createElement("i"));
+    row.append(buddy);
+    portrait.src = "hush.webp";
+    const quiet = matchMedia("(prefers-reduced-motion: reduce)");
+    let pending = 0;
+    head.addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse" || quiet.matches || pending) return;
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        if (!buddy.isConnected) return;
+        const b = buddy.getBoundingClientRect();
+        const dx = (e.clientX-b.left-b.width/2)/145;
+        const dy = (e.clientY-b.top-b.height*.42)/90;
+        buddy.style.setProperty("--gaze-x", Math.tanh(dx)*58+"%");
+        buddy.style.setProperty("--gaze-y", Math.tanh(dy)*24+"%");
+      });
+    });
+    head.addEventListener("pointerleave", () => {
+      cancelAnimationFrame(pending);
+      pending = 0;
+      buddy.style.removeProperty("--gaze-x");
+      buddy.style.removeProperty("--gaze-y");
+    });
+    head.addEventListener("pointerdown", e => {
+      if (quiet.matches || !e.isPrimary || e.target.closest("button,a,input,select")) return;
+      const b = buddy.getBoundingClientRect();
+      if (e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom) return;
+      buddy.animate?.([{transform:"none"},{transform:"rotate(-8deg) scaleY(.93)"},
+        {transform:"rotate(4deg) scaleY(1.03)"},{transform:"none"}],{duration:540,easing:"ease-in-out"});
+    },{passive:true});
+  }
+
   function bindDepth(head,art) {
     const fine = matchMedia("(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)");
     let frame = 0;
@@ -604,6 +647,7 @@
       if (previousPage !== page || !sheet.isConnected) return;
       sheet.dataset.thView = page;
       const head = sheet.querySelector(".sheet-head");
+      if (head && page === "today") mountHush(head);
       if (head && ["today","analysis","journal","trade","overview"].includes(page) && !head.querySelector(".th-ribbon")) {
         const art = document.createElement("div");
         art.className = "th-art";

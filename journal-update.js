@@ -961,12 +961,13 @@
         return {total:values.length?values.reduce((a,b)=>a+b,0):null,partial:values.length!==rows.length};
       }
     });
-    window.HushChat?.mount(store.me,S.viewing,(days,scope)=>{
+    window.HushChat?.mount(store.me,S.viewing,(days,scope,offset=0)=>{
       if(!S.loaded || S.viewing || S.readOnly || document.body.classList.contains("gated"))return null;
-      const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1);
+      const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1-offset);
+      const end=new Date(start);end.setDate(end.getDate()+days);
       const rows=window.TradeHushJournal.sourceRows(journalRows(scope),scope).filter(x=>{
         const date=tradeTime(x.t,"out");
-        return !days || date>=start.getTime() && date<=Date.now();
+        return date<=Date.now() && (!days || date>=start.getTime() && date<end.getTime());
       }).sort((a,b)=>tradeTime(a.t,"out")-tradeTime(b.t,"out"));
       const st=jStats(rows);
       function common(tags,labels){

@@ -639,7 +639,7 @@
       .replace('TR.tick++;', 'const pollSession = TR.demoSession; TR.tick++;')
       .replace('if (TR.view === "up" && TR.main) await trChartTick();', 'if (pollSession !== TR.demoSession || !TR.key || TR.demoPhase) return; if (TR.view === "up" && TR.main) await trChartTick();')
       .replace(mount, 'if (!TR.key && TR.tab === "demo") { void trDemoStart(); return; }\n  if (TR.demo && TR.demoPhase) { trChartMount(); return; }')
-      .replace('function trLock(why) {', 'function trLock(why) { TR.demoSession?.cancel(); TR.demoSession = null; TR.demoPhase = "";')
+      .replace('function trLock(why) {', 'function trLock(why) { TR.demoSession = null; TR.demoPhase = "";')
       .replace('if (a === "demo")', 'if (a === "demo-retry" && TR.demo && TR.demoPhase === "offline") return trDemoStart();\n  if (a === "demo")')
       .replace('${TR.demo ? trRefCard(true) : ""}', '')
       .replace('id="tr-ticket">${trTicket()}', 'id="tr-ticket">${TR.demo && TR.demoPhase ? window.TradeHushJournal.demoStatus(TR.demoPhase) : trTicket()}')

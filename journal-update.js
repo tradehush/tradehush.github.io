@@ -146,8 +146,143 @@
     });
   }
 
+  // Dedicated view. No exchange calls, trading accounts or ledger entries.
+  let wheelOpen, wheelState;
+  function bindWheel(open) {
+    wheelOpen = open;
+    window.addEventListener("click", event => {
+      const trigger = event.target.closest?.('#nav-items [data-nav="wheel"], .nav-menu [data-journal-nav-shortcut="wheel"]');
+      if (!trigger || !document.getElementById("sheet")) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      open();
+    }, true);
+  }
+
+  function showWheel(sheet, settings, readOnly, save) {
+    const t = (ru, english) => en ? english : ru;
+    const state = settings.practiceWheel || { balance: 10000, stake: 100, payout: 400, unit: "USDT" };
+    if (wheelState?.settings !== settings) wheelState = { settings, angle: 0 };
+    const session = wheelState;
+    const fmt = n => n.toLocaleString(en ? "en-US" : "ru-RU", { maximumFractionDigits: 2 });
+    const money = n => fmt(n) + " " + unit.value;
+    sheet.innerHTML = `<header class="sheet-head"><div class="head-top"><h2 class="view-title">${ui.wheel}</h2>
+      <span class="hint">${t("Тренировка · только виртуальные средства","Practice · virtual funds only")}</span></div></header>
+      <section class="sec th-wheel">
+        <div class="wh-stage" aria-hidden="true"><div class="wh-face"><div class="wh-disc"></div>
+        <div class="wh-pin"></div><div class="wh-core"><strong></strong><span>${t("шанс","chance")}</span></div></div></div>
+        <form class="wh-form" novalidate>
+          <div class="wh-row"><div><span class="hint">${t("Баланс колеса","Wheel balance")}</span><b class="wh-balance"></b></div>
+          <select class="in" aria-label="${t("Единица баланса","Balance unit")}" name="unit"><option>USDT</option><option>USD</option><option>EUR</option><option>RUB</option></select></div>
+          <div class="wh-fields"><label class="fld">${t("Ставка","Stake")}<input class="in" inputmode="decimal" name="stake" maxlength="14"></label>
+          <label class="fld">${t("Выплата со ставкой","Total payout")}<input class="in" inputmode="decimal" name="payout" maxlength="14"></label></div>
+          <div class="wh-row"><span class="hint">${t("Чистый выигрыш","Net win")}</span><strong class="wh-net"></strong></div>
+          <button type="submit" class="btn primary wh-spin">${t("Крутить","Spin")}</button>
+          <button type="button" class="btn wh-refill" hidden>${t("Пополнить на 10 000","Refill 10,000")}</button>
+          <div class="wh-message" role="status" aria-live="polite"></div>
+          <small class="hint">${t("Шанс равен ставке, делённой на выплату. Единица меняет только подпись. Баланс ведётся отдельно от торговли.","Chance is stake divided by payout. Units change the label only. Trading balances are separate.")}</small>
+        </form></section>`;
+    const get = s => sheet.querySelector(s), form = get(".wh-form"), disc = get(".wh-disc");
+    const {stake,payout,unit} = form.elements;
+    const balance = get(".wh-balance"), spin = get(".wh-spin"), refill = get(".wh-refill"), message = get(".wh-message");
+    stake.value = state.stake; payout.value = state.payout; unit.value = state.unit;
+    const cents = field => /^\d{1,10}([.,]\d{1,2})?$/.test(field.value.trim()) ? Math.round(Number(field.value.replace(",", "."))*100) : 0;
+    function update() {
+      const a = cents(stake), b = cents(payout), cash = Math.round(state.balance*100);
+      const chance = a && b > a ? a/b : 0;
+      const busy = session.until > Date.now();
+      const error = readOnly ? t("Только просмотр","Read only") : !a || !b ? t("Введите положительные суммы с точностью до сотых.","Enter positive amounts with up to two decimals.")
+        : b <= a ? t("Выплата должна превышать ставку.","Payout must exceed stake.")
+        : cash < a ? t("Ставка превышает баланс.","Stake exceeds balance.") : "";
+      for (const field of [stake,payout,unit,refill]) field.disabled = busy || readOnly;
+      spin.disabled = busy || !!error;
+      refill.hidden = cash > 0;
+      balance.textContent = money(busy ? session.before : state.balance);
+      get(".wh-net").textContent = chance ? "+" + money((b-a)/100) : "—";
+      get(".wh-core strong").textContent = !chance ? "—" : chance < .0001 ? "<0.01%" : chance > .9999 ? ">99.99%" : fmt(chance*100)+"%";
+      disc.style.setProperty("--sector", (chance*360)+"deg");
+      disc.style.transform = "rotate("+session.angle+"deg)";
+      message.textContent = busy ? t("Вращение…","Spinning…") : session.result || error;
+      return {a,b,cash,chance};
+    }
+    function finish() {
+      if (!form.isConnected) return;
+      const left = session.until-Date.now();
+      if (left > 0) return setTimeout(finish, left+10);
+      update();
+    }
+    form.oninput = () => { session.result = ""; update(); };
+    refill.onclick = () => {
+      if (readOnly || state.balance > 0 || session.until > Date.now()) return;
+      state.balance = 10000; session.result = ""; settings.practiceWheel = state; save(); update();
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      const {a,b,cash,chance} = update();
+      if (spin.disabled || !form.isConnected) return;
+      const draw = crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
+      const won = draw < chance, delta = (won ? b : 0)-a;
+      const start = session.angle;
+      session.angle = (360-draw*360)%360;
+      const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 2700;
+      session.before = state.balance;
+      session.until = Date.now()+duration;
+      session.result = (won ? t("Выигрыш +","Won +") : t("Потеря −","Lost −")) + money(Math.abs(delta)/100);
+      Object.assign(state,{balance:(cash+delta)/100,stake:a/100,payout:b/100,unit:unit.value});
+      settings.practiceWheel = state;
+      save();
+      update();
+      if (duration) {
+        disc.animate([{transform:"rotate("+start+"deg)"},{transform:"rotate("+(session.angle+1800)+"deg)"}],{duration,easing:"cubic-bezier(.12,.65,.16,1)"});
+        get(".wh-pin").animate([{transform:"rotate(-9deg)"},{transform:"rotate(5deg)"},{transform:"rotate(0)"}],{duration:140,iterations:16});
+        finish();
+      }
+    };
+    update();
+    if (session.until > Date.now()) finish();
+  }
+
+  function patchRoutes(code) {
+    const entry = 'function renderSheet() {';
+    if (!code.includes(entry) || !code.includes("function renderNav()") || !code.includes("function navKey()")) return code;
+    return code
+      .replace('const strategies = sorted().map(([id, x]) =>', 'const strategies = sorted().filter(([id, x]) => !x.demoBox || (existing && id === sid)).map(([id, x]) =>')
+      .replaceAll('S.current && S.docs.has(S.current) ? S.current : sorted()[0]?.[0]', 'S.docs.has(S.current) && !S.docs.get(S.current).demoBox ? S.current : sorted().find(([,x]) => !x.demoBox)?.[0]')
+      .replace('sorted().filter(([, d]) => !d.importBox).map', 'sorted().filter(([, d]) => !d.importBox && !d.demoBox).map')
+      .replace('x.title === "Без стратегии"', '!x.demoBox && x.title === "Без стратегии"')
+      .replace('function navKey() {','function navKey() { if (S.current === "@practiceWheel") return "wheel";')
+      .replace('const k = navKey();', 'const k = navKey(); box.dataset.thWheel = S.current === "@practiceWheel" ? "active" : "";')
+      .replace(entry, `window.TradeHushJournal.bindWheel(() => {
+        closeMenus();
+        openView("@practiceWheel");
+      });
+      function renderSheet() {
+        if (S.current === "@practiceWheel") {
+          renderNav();
+          $("#app").classList.add("editing");
+          renderedJson = "";
+          window.TradeHushJournal.showWheel($("#sheet"), S.settings, locked(), saveSettings);
+          return;
+        }`)
+      .replace('const isView = id => ', 'const isView = id => id === "@practiceWheel" || ')
+      .replace('if (!$("#tvchart")) return;', 'if ($("#tvchart") !== el) return;')
+      .replace('if (!$("#jchart")) return;', 'if ($("#jchart") !== el) return;');
+  }
+
   const observedNavigation = new WeakSet();
   function mountNavigation(nav) {
+    if (wheelOpen && !nav.querySelector('[data-nav="wheel"]')) {
+      const wheel = document.createElement("button");
+      wheel.type = "button";
+      wheel.dataset.nav = "wheel";
+      wheel.className = "nav-b";
+      wheel.textContent = ui.wheel;
+      wheel.setAttribute("aria-current", nav.dataset.thWheel === "active" ? "page" : "false");
+      nav.insertBefore(wheel, nav.querySelector('[data-nav="analysis"]'));
+    }
+    if (nav.dataset.thWheel === "active") {
+      for (const link of nav.querySelectorAll("[data-nav]")) link.setAttribute("aria-current",link.dataset.nav === "wheel" ? "page" : "false");
+    }
     motion(nav);
     const menu = document.querySelector(".nav-menu .menu");
     if (!menu) return;
@@ -515,7 +650,10 @@
         updated = updated.slice(0, journal) + legacyView + updated.slice(end);
       }
     } else {
-      const navTabs = view.match(tabs)[0].replace('class="tabs"', 'class="tabs journal-tabs"');
+      const tabMarkup = view.match(tabs)[0].replace('class="tabs"', 'class="tabs journal-tabs"');
+      // Keep the free preview boundary immediately before the paid insights.
+      const navTabs = tabMarkup.replace(".includes(tab)", '.includes(tab) && (typeof isPro !== "function" || isPro())');
+      const previewTabs = tabMarkup.replace(".includes(tab)", '.includes(tab) && typeof isPro === "function" && !isPro()');
       const beforeStats =
         '\n      ' + navTabs +
         '\n      ${!["chart", "trade"].includes(tab) ? window.TradeHushJournal.renderFilters(unfilteredRows) : ""}' +
@@ -527,7 +665,7 @@
         '  const cfg = scope === "demo" ? { ...jcfg(), cur: "USD" } : jcfg(), unfilteredRows = journalRows(scope);',
         '  const rows = ["chart", "trade"].includes(S.jtab) ? unfilteredRows : journalUi.filterRows(unfilteredRows, tradeTime);',
         '  const st = jStats(rows);',
-      ].join("\n")).replace(tabs, "").replace(kpis, beforeStats + "\n      $&")
+      ].join("\n")).replace(tabs, previewTabs).replace(kpis, beforeStats + "\n      $&")
         .replace(chart, 'window.TradeHushJournal.mountFilters(sheet, () => renderJournal(sheet));\n  ' +
           'if (["emotions", "analysis"].includes(tab)) window.TradeHushJournal.mountTradePicker(sheet, rows, hydrateImages, tradeEditor, photoView, cfg.cur);\n  $&')
         .replace('tab !== "trades" ? "" : `<details class="fold" data-fold="jcfg"', 'tab !== "trades" || scope === "demo" ? "" : `<details class="fold" data-fold="jcfg"')
@@ -563,7 +701,8 @@
       updated = updated.replace(upload, "const uploadTradePhotos = async files =>").replace(onPaste,
         "const phAdd = window.TradeHushJournal.guardPhotoUploads(m, uploadTradePhotos, phDiscard);\n  $&");
     }
-    return patchDemoTradingView(patchDemoStartup(updated));
+    if (!updated.includes("TradeHushJournal.mountNavigation(box)")) updated = updated.replace("setTimeout(lossAlert, 700);", "window.TradeHushJournal.mountNavigation(box); $&");
+    return patchRoutes(patchDemoTradingView(patchDemoStartup(updated)));
   }
 
   function emptyJournalText() {
@@ -573,6 +712,6 @@
   window.TradeHushJournal = {
     redBlack, renderTradePicker, mountTradePicker, guardPhotoUploads, applyTo,
     filterRows, sourceRows, currentScope, chartScope, isDemo, renderFilters,
-    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, demoStatus, demoChartNote, showChartError, openTradingView,
+    mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, bindWheel, showWheel, demoStatus, demoChartNote, showChartError, openTradingView,
   };
 })();

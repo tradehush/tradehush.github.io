@@ -147,15 +147,32 @@
   }
 
   // Dedicated view. No exchange calls, trading accounts or ledger entries.
+  // The music player keeps playing when its controls are dismissed.
+  document.addEventListener("click", event => {
+    const panel = document.querySelector("#mu-panel:not([hidden])");
+    if (panel && !event.target.closest?.("#mu-panel,[data-music]")) panel.hidden = true;
+  }, true);
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || document.querySelector("dialog[open],.modal,.lightbox")) return;
+    const panel = document.querySelector("#mu-panel:not([hidden])");
+    if (panel) {
+      panel.hidden = true;
+      event.stopPropagation();
+    }
+  }, true);
+
   let wheelOpen, wheelState;
+  let wheelListenerBound = false;
   function bindWheel(open) {
     wheelOpen = open;
+    if (wheelListenerBound) return;
+    wheelListenerBound = true;
     window.addEventListener("click", event => {
       const trigger = event.target.closest?.('#nav-items [data-nav="wheel"], .nav-menu [data-journal-nav-shortcut="wheel"]');
       if (!trigger || !document.getElementById("sheet")) return;
       event.stopImmediatePropagation();
       event.preventDefault();
-      open();
+      wheelOpen();
     }, true);
   }
 
@@ -202,7 +219,7 @@
       get(".wh-core strong").textContent = !chance ? "—" : chance < .0001 ? "<0.01%" : chance > .9999 ? ">99.99%" : fmt(chance*100)+"%";
       disc.style.setProperty("--sector", (chance*360)+"deg");
       disc.style.transform = "rotate("+session.angle+"deg)";
-      message.textContent = busy ? t("Вращение…","Spinning…") : session.result || error;
+      message.textContent = busy ? t("Вращение…","Spinning…") : error || (session.result ? (session.result.won ? t("Выигрыш +","Won +") : t("Потеря −","Lost −")) + money(Math.abs(session.result.delta)/100) : "");
       return {a,b,cash,chance};
     }
     function finish() {
@@ -211,7 +228,16 @@
       if (left > 0) return setTimeout(finish, left+10);
       update();
     }
-    form.onchange = event => { event.stopPropagation(); update(); };
+    form.onchange = event => {
+      event.stopPropagation();
+      if (event.target === unit && !readOnly && !(session.until > Date.now()) && state.unit !== unit.value) {
+        state.unit = unit.value;
+        settings.practiceWheel = state;
+        session.result = "";
+        save();
+      }
+      update();
+    };
     form.oninput = () => { session.result = ""; update(); };
     refill.onclick = () => {
       if (readOnly || state.balance > 0 || session.until > Date.now()) return;
@@ -228,7 +254,7 @@
       const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 2700;
       session.before = state.balance;
       session.until = Date.now()+duration;
-      session.result = (won ? t("Выигрыш +","Won +") : t("Потеря −","Lost −")) + money(Math.abs(delta)/100);
+      session.result = { won, delta };
       Object.assign(state,{balance:(cash+delta)/100,stake:a/100,payout:b/100,unit:unit.value});
       settings.practiceWheel = state;
       save();
@@ -516,6 +542,33 @@
     try{return await session.refresh;}finally{session.refresh=null;}
   }`)
       .replace('async function demoApi(path, opt = {}) {','async function demoApi(path, opt = {}) {\n  if ((opt.method === "POST" || opt.method === "PATCH") && TR.demoPhase) demoErr("market_price_unavailable");')
+      .replace('function demoErr(code) {', `function demoErr(code) {
+  if(code==="invalid_trigger_price")throw new Error(${JSON.stringify(en?"Enter a valid trigger price on the correct side of the current price.":"Укажите допустимую цену срабатывания с нужной стороны от текущей цены.")});
+  if(code==="invalid_order")throw new Error(${JSON.stringify(en?"Check the direction and leverage.":"Проверьте направление и плечо.")});`)
+      .replace('const mk = trMarketById(b.marketId), px = demoPx(b.marketId);',
+        'const mk = trMarketById(b.marketId); let px = demoPx(b.marketId);')
+      .replace('    if (px == null) demoErr("market_price_unavailable");\n    const price =',
+        '    if (!b.positionId && px == null) demoErr("market_price_unavailable");\n    const price =')
+      .replace('if (b.type === "take" && b.triggerPrice === "0")',
+        'if (b.marketId !== p.market) demoErr("position_not_found"); px = demoPx(p.market); if (px == null) demoErr("market_price_unavailable"); if (b.type === "take" && b.triggerPrice === "0")')
+      .replace('      const why = trLevelError(demoPosOut(p), b.type, price, px);',
+        '      if (!["stop","take"].includes(b.type) || !Number.isFinite(price) || price <= 0) demoErr("invalid_trigger_price");\n      const why = trLevelError(demoPosOut(p), b.type, price, px);')
+      .replace('    if (!(o.size > 0)) demoErr("amount_not_positive");',
+        '    if (!Number.isFinite(o.size) || o.size <= 0) demoErr("amount_not_positive");\n    if (!["long","short"].includes(o.dir) || !Number.isFinite(o.lev) || o.lev < 1) demoErr("invalid_order");\n    if ([stop,take].some(v=>v!==null && (!Number.isFinite(v) || v<=0))) demoErr("invalid_trigger_price");')
+      .replace('    const L = o.dir === "long";\n    if (b.type === "limit"',
+        '    if (!["limit","stop_market"].includes(b.type) || !Number.isFinite(price) || price <= 0) demoErr("invalid_trigger_price");\n    const L = o.dir === "long";\n    if (b.type === "limit"')
+      .replace('    const pos = o.pos && st.pos.find(x => x.idx === o.pos);',
+        `    if (!Number.isFinite(price) || price <= 0) demoErr("invalid_trigger_price");
+    if (px == null) demoErr("market_price_unavailable");
+    const pos = o.pos && st.pos.find(x => x.idx === o.pos);
+    if (!pos && !o.pos) {
+      const long = o.dir === "long";
+      const limit = o.type === "limit";
+      if ((long === limit) ? price >= px : price <= px) demoErr("invalid_trigger_price");
+      demoCheckSides(o.dir, price, o.stop, o.take);
+    }`)
+      .replace('demoClose(st, o.pos, o.price, o.type === "stop"',
+        'demoClose(st, o.pos, o.type === "stop" ? px : o.price, o.type === "stop"')
       .replace('if (path === "/positions/demo/close-all" && m === "POST") {','if (path === "/positions/demo/close-all" && m === "POST") { if(st.pos.some(p=>demoPx(p.market)==null))demoErr("market_price_unavailable");')
       .replace('if (st.pos.length && st.bal + demoUpnl(st) <= 0)', 'if (st.pos.length && st.pos.every(p=>demoPx(p.market)!=null) && st.bal + demoUpnl(st) <= 0)')
       .replace('if (TR.view === "tv") {','if (!TR.demo && TR.view === "tv") {')
@@ -898,6 +951,16 @@
         partial:rows.some(x=>!Number.isFinite(x.pnl)),streak:last.length===2&&last.every(x=>(x.r??x.pnl)<0),
         error:common(t=>t.mistakes,MIST),feel:common(t=>t.emo?.in,EMO)};
     });`);
+    const profitFactorSource = 'const val = allR ? (x => x.r) : allP ? (x => x.pnl) : (x => x.r ?? 0);\n  const sw = wins.reduce((a, x) => a + val(x), 0), sl = losses.reduce((a, x) => a + val(x), 0);';
+    if (updated.includes(profitFactorSource)) updated = updated.replace(
+      profitFactorSource,
+      `const values = allR ? ws.map(x => x.r) : allP ? ws.map(x => x.pnl) : [];
+  const upValues = values.filter(v => v > 0), downValues = values.filter(v => v < 0);
+  const sw = upValues.reduce((a,b) => a+b, 0), sl = downValues.reduce((a,b) => a+b, 0);`
+    ).replace(
+      'avgW: wins.length ? sw / wins.length : null, avgL: losses.length ? sl / losses.length : null, unitR: allR || !allP,',
+      'avgW: upValues.length ? sw / upValues.length : null, avgL: downValues.length ? sl / downValues.length : null, unitR: allR,'
+    );
     return patchRoutes(patchSpotDemo(patchDemoStartup(updated)));
   }
 

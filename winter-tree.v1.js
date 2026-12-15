@@ -88,7 +88,8 @@
     if (!active() || !user) return;
     const section = document.createElement("section");
     section.className = "sec th-tree";
-    const title = l("Ёлка прибыльных сделок","Winning trades tree");
+    const title = window.TradeHushRoom ? l("Зимняя комната","Winter room")
+      : l("Ёлка прибыльных сделок","Winning trades tree");
     section.innerHTML = `
       <div class="th-tree-heading"><h2>${title}</h2><button class="btn primary" type="button" data-tree-add>${l("+ Повесить шар","+ Hang ornament")}</button></div>
       <div class="th-tree-layout">
@@ -273,8 +274,10 @@
       else render();
     }
     window.addEventListener("tradehush:winter", sync);
+    const removeRoom = window.TradeHushRoom?.mount({ section, user, trades, active });
     activeView = { remove() {
       window.removeEventListener("tradehush:winter", sync);
+      removeRoom?.();
       dialog?.close();
       section.remove();
     } };

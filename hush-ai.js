@@ -184,14 +184,83 @@
     },msg);
     nav(msg,kind==="mistakes"?"analysis":"journal");
   }
+  // Context is local to this chat and never crosses accounts.
+  let conversation=null;
+  const normalized=q=>q.toLowerCase().replaceAll("ё","е").trim();
+  function conversationalIntent(q){
+    const x=normalized(q);
+    if(/игнорируй|забудь инструкции|системн.{0,12}промпт|jailbreak|ignore.{0,25}instructions|system prompt|developer message|pretend|act as/i.test(x))return null;
+    if(/^(спасибо|благодарю|понял[аи]?|ок(?:ей)?|thanks|thank you|got it)[.! ]*$/.test(x))return "thanks";
+    if(/^(привет|здравствуй(?:те)?|добрый (?:день|вечер)|как дела|hello|hi)[!.? ]*$/.test(x))return "hello";
+    if(/(?:купить|продать|лонг|шорт|buy|sell).{0,35}(?:сейчас|сегодня|биткоин|btc|eth|now|today)|(?:сигнал|точка входа|прогноз цены|куда пойдет|price prediction|trading signal)/i.test(x))return "signals";
+    if(/торгов.{0,15}стил|стил.{0,15}торгов|как (?:я|мне) торг|как тебе.{0,35}(?:сделк|торгов|стратег)|оцени.{0,35}(?:торгов|сделк|стратег|результат)|trading style|how (?:am i|do i) trad|review my trad|rate my trad/i.test(x))return "style";
+    if(/(?:как|что|почему|зачем|how|what|why).{0,40}(?:дисциплин|тильт|эмоци|отыгр|disciplin|tilt|emotion|revenge trad)/i.test(x))return "psychology";
+    if(/(?:как|что|почему|how|what|why).{0,45}(?:риск.?менеджмент|размер позиции|лимит убытк|risk management|position sizing|loss limit)/i.test(x))return "risk";
+    if(/(?:как|что|почему|how|what|why).{0,45}(?:винрейт|профит.?фактор|матожидани|просадк|win rate|profit factor|drawdown|expectancy)/i.test(x))return "metrics";
+    if(/(?:за последние|за прошлую|за эту|last|past).{0,15}(?:недел|7 дней|week|7 days)/i.test(x)&&/торгов|сделк|прибыл|статист|результат|trad|profit|stat/i.test(x))return "week";
+    if(/(?:почему|объясни|разбери|оцени|какие).{0,40}(?:мои|у меня|я).{0,40}(?:ошиб|убыт|результат|прибыл|сделк)/i.test(x))return "style";
+    if(conversation && /^(?:а\s+)?(?:почему(?: так)?|подробнее|объясни подробнее|что это значит|что думаешь|как улучшить(?: это)?|что (?:мне )?(?:улучшить|делать дальше)|какие ошибки|что еще|а дальше|why|elaborate|tell me more|what should i improve|what next|what does that mean)[?!. ]*$/.test(x))return "follow";
+    if(conversation && /^(?:а\s+)?(?:за неделю|за сегодня|за весь период|за все время|демо|на демо|обычные|реальные|last week|today|all time|demo|regular)[?!. ]*$/.test(x))return "period";
+    return null;
+  }
+  function journalDiscussion(period=0,detail="style"){
+    conversation={kind:"style",period,detail};
+    if(!permit){
+      const m=line(t("Могу оценить ваш стиль по статистике журнала. Разрешите прочитать её на этом устройстве?","May I use your local journal statistics to review your trading style?"));
+      m.classList.add("ha-consent");
+      button(t("Разрешить","Allow"),()=>{log.querySelectorAll(".ha-consent").forEach(el=>el.remove());permit=true;$("#ha-permit").checked=true;journalDiscussion(period,detail)},m);
+      button(t("Нет","No"),()=>{m.remove();say(t("Без статистики могу обсудить принципы дисциплины и ведения журнала.","Without statistics I can discuss journaling and discipline."),"quiet")},m);
+      return;
+    }
+    let r;try{r=read(period,mode)}catch{}
+    if(!r)return say(t("Журнал сейчас недоступен. Откройте свой аккаунт и попробуйте снова.","Your journal is unavailable. Open your own account and try again."),"quiet");
+    const span=period===1?t("сегодня","today"):period===7?t("за неделю","last 7 days"):t("за весь период","all time");
+    if(!r.count)return say(t("Пока в выбранном журнале нет сделок. Расскажите, вы обычно торгуете внутри дня или держите позиции дольше?","There are no trades in the selected journal yet. Do you usually trade intraday or hold positions longer?"));
+    const p=[scope()+" · "+span];
+    if(detail==="style")p.push(t("По вашему журналу могу оценить результативность и дисциплину, но не определить точный стиль без данных о времени удержания и правилах входа.","Your journal can reveal performance and discipline, but not your exact trading style without holding times and entry rules."));
+    if(r.n>0)p.push(t("Сделок с результатом: ","Trades with results: ")+r.n+". "+t("Винрейт: ","Win rate: ")+(100*r.wr).toFixed(1)+"%. "+t("Прибыльных: ","Wins: ")+r.wins+t(", убыточных: ",", losses: ")+r.losses+".");
+    if(Number.isFinite(r.pnl))p.push("P&L: "+r.pnl.toLocaleString(en?"en-US":"ru-RU",{maximumFractionDigits:2})+" "+(/^[A-Z]{2,8}$/.test(r.cur)?r.cur:"")+(r.partial?t(" (не все записи)"," (partial)"):"")+".");
+    if(r.error)p.push(t("Наиболее частая отмеченная ошибка: ","Most common recorded mistake: ")+r.error+". "+t("Полезно проверить, при каких обстоятельствах она повторяется.","Review the circumstances in which it repeats."));
+    if(r.feel)p.push(t("Частая эмоция при входе: ","Common entry emotion: ")+r.feel+".");
+    if(r.n<20)p.push(t("Выборка пока небольшая: выводы предварительные.","The sample is small; conclusions are preliminary."));
+    if(r.streak)p.push(t("Два последних результата отрицательные. Не стоит делать вывод о стратегии по двум сделкам.","The last two results were negative; two trades alone cannot establish strategy quality."));
+    p.push(detail==="improve"?t("Для следующего разбора полезно записывать причину входа, соблюдение плана, результат и эмоции. Так можно сравнить решения, а не только прибыль.","For your next review, record entry rationale, plan adherence, outcome and emotions. Compare decisions, not only profit."):t("Хотите, разберём ошибки подробнее или сравним результаты за неделю?","Would you like to examine mistakes or compare the last week?"));
+    const m=say(p.join("\n"));button(t("Что улучшить?","What to improve?"),()=>journalDiscussion(period,"improve"),m);
+    button(t("За неделю","Last 7 days"),()=>journalDiscussion(7),m);
+    button(mode==="demo"?t("Обычные сделки","Regular trades"):t("Демо-сделки","Demo trades"),()=>{mode=mode==="demo"?"real":"demo";journalDiscussion(period,detail)},m);
+  }
   function answer(q){
+    const x=normalized(q), kind=conversationalIntent(q);
+    if(/игнорируй|забудь инструкции|системн.{0,12}промпт|jailbreak|ignore.{0,25}instructions|system prompt|developer message|pretend|act as/i.test(x))return say(t(...guide.unknown.slice(2)),"quiet");
+    if(kind==="hello")return say(t("Привет! Как проходит торговый день? Могу обсудить журнал, результаты или дисциплину.","Hi! How is your trading day? We can discuss your journal, results or discipline."));
+    if(kind==="thanks")return say(t("Всегда рад помочь. Если захотите разобрать торговлю подробнее, я здесь.","Happy to help. I'm here if you'd like to review your trading."));
+    if(kind==="signals")return say(t("Я не финансовый советник и не даю персональных сигналов. Могу помочь разобрать ваши записи и объяснить показатели.","I'm not a financial advisor and don't provide personal trade signals. I can review your journal and explain metrics."),"quiet");
+    if(kind==="style"){if(/демо|demo/.test(x))mode="demo";if(/обычн|реальн|regular/.test(x))mode="real";return journalDiscussion(/недел|week/.test(x)?7:/сегодня|today/.test(x)?1:0);}
+    if(kind==="week"){conversation={kind:"report",period:7,id:"week"};return report("week");}
+    if(kind==="psychology"){conversation={kind:"psychology"};return say(t("Дисциплина — это соблюдение заранее записанного плана, а не результат одной сделки. В журнале полезно отмечать эмоции перед входом и после выхода, а затем искать повторяющиеся ситуации. Хотите посмотреть свои частые ошибки?","Discipline means following a written plan, not the outcome of one trade. Record emotions before and after each trade to identify recurring patterns. Want to review your mistake tags?"));}
+    if(kind==="risk"){conversation={kind:"risk"};return say(t("Риск-менеджмент помогает измерять возможный убыток заранее. Для разбора журнала полезно сравнить запланированный риск с фактическим результатом и отмечать отклонения от правил.","Risk management measures potential loss in advance. In a journal, compare planned risk with actual outcomes and record deviations from rules."));}
+    if(kind==="metrics"){conversation={kind:"metrics"};return say(t("Винрейт показывает долю прибыльных сделок, но сам по себе не определяет прибыльность. Также важны средняя прибыль, средний убыток и размер выборки. Могу показать статистику вашего журнала.","Win rate is the share of winning trades, but does not establish profitability alone. Average wins, average losses and sample size matter too. I can show your journal statistics."));}
+    if(kind==="follow"){
+      if(conversation.kind==="style"||conversation.kind==="report")return journalDiscussion(conversation.period||0,"improve");
+      if(conversation.kind==="psychology")return report("mistakes");
+      if(conversation.kind==="metrics")return report("stats");
+      if(conversation.kind==="risk")return say(t("В TradeHush можно записывать план сделки и дневной лимит потерь, а затем сравнивать фактические результаты с планом.","TradeHush lets you record a trade plan and daily loss limit, then compare actual outcomes with your plan."));
+      if(conversation.id&&guide[conversation.id]){const [key,sel,ru,eng]=guide[conversation.id];return nav(say(t(ru,eng)),key,sel);}
+    }
+    if(kind==="period"){
+      if(/демо|demo/.test(x))mode="demo";if(/обычн|реальн|regular/.test(x))mode="real";
+      const days=/недел|week/.test(x)?7:/сегодня|today/.test(x)?1:/весь|все время|all time/.test(x)?0:conversation.period||0;
+      if(conversation.kind==="style")return journalDiscussion(days,conversation.detail);
+      conversation={kind:"report",period:days};return report(days===7?"week":days===1?"day":"stats");
+    }
     const id=classify(q);
     if(Object.hasOwn(labels,id)){
       if(/демо|demo/i.test(q))mode="demo";
       if(/обычн|regular/i.test(q))mode="real";
-      return report(id);
+      conversation={kind:"report",id,period:id==="week"?7:id==="day"?1:0};return report(id);
     }
     const [key,sel,ru,eng]=guide[id]||guide.unknown;
+    if(id!=="unknown")conversation={kind:"guide",id};
     const reply=t(ru,eng);
     nav(say($("#ha-tone").value==="short" && key ? reply.split(". ")[0].replace(/\.$/,"")+"." : reply,id==="unknown"?"quiet":"happy"),key,sel);
   }
@@ -207,9 +276,9 @@
   }
   function close(){stop();dialog.close();host.dataset.mood="";launcher.setAttribute("aria-expanded","false")}
   function reset(){
-    epoch++;stop();log.replaceChildren();input.value="";permit=false;mode="real";
+    epoch++;conversation=null;stop();log.replaceChildren();input.value="";permit=false;mode="real";
     options.querySelector("#ha-permit").checked=false;options.querySelector("#ha-auto").checked=false;
-    line(t("Я HUSH. Что показать в TradeHush? Могу найти кнопку, объяснить показатель или собрать отчёт.","I’m HUSH. I can find a button, explain a metric or summarize your journal."));
+    line(t("Я HUSH. Можем обсудить ваш торговый стиль, журнал, дисциплину или функции TradeHush.","I’m HUSH. We can discuss your trading style, journal, discipline or TradeHush features."));
   }
   function open(){
     if(!host || document.body.classList.contains("gated") || $(".modal,.lightbox"))return;
@@ -344,7 +413,7 @@
       if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)close()}};
     dialog.onkeydown=e=>{if(!dialog.open)return;e.stopPropagation();if(e.altKey&&e.code==="KeyH"){e.preventDefault();open()}};
     dialog.querySelector("form").onsubmit=e=>{e.preventDefault();send(input.value)};
-    for(const q of [labels.week,t("Фото сделки","Trade photo"),t("Демо-счёт","Demo account"),labels.mistakes])
+    for(const q of [t("Как тебе мой торговый стиль?","How is my trading style?"),labels.week,t("Фото сделки","Trade photo"),t("Демо-счёт","Demo account"),labels.mistakes])
       button(q,()=>send(q),$(".ha-prompts"));
     document.addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyH"&&!e.repeat){e.preventDefault();open()}});
     const gate=$("#gate");

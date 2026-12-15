@@ -859,6 +859,100 @@
   }
 
   // Insert the controls into the loaded app after its normal authorization and decryption.
+  function patchMusic(code) {
+    const play = /async function muPlay\(i\)\s*\{[^]*?(?=function muRender\(\))/;
+    const wire = /function muWire\(pl\)\s*\{[^]*?(?=async function muPlay\(i\))/;
+    const load = 'async load(url) {';
+    const playButton = /if \(a === "play"\) \{ if \(!MU\.player\?\.src\)[^\n]+/;
+    if (!play.test(code) || !wire.test(code) || !code.includes(load) || !playButton.test(code)) return code;
+    return code
+      .replace(load, 'async load(url, isCurrent) {')
+      .replace('this.stop(); this.src = url; this.off = 0;', 'this.stop(); this.buf = null; this.src = url; this.off = 0;')
+      .replace('if (this.src !== url) return false;', 'if (!isCurrent() || this.src !== url) return false;')
+      .replace('MU.list = [...MU_BUILTIN, ...mine]; MU.loaded = true;', [
+        'const selected = MU.list[MU.cur]?.id;',
+        'MU.list = [...MU_BUILTIN, ...mine];',
+        'MU.cur = MU.list.findIndex(track => track.id === selected);',
+        'MU.loaded = true;',
+      ].join(' '))
+      .replace(wire, () => `function muWire(pl) {
+  pl.addEventListener("ended", () => {
+    if (MU.player !== pl || MU.pending || !pl.paused) return;
+    if (MU.list.length > 1 || MU.loop) muPlay(MU.cur + 1);
+    else muRender();
+  });
+  pl.addEventListener("play", muRender);
+  pl.addEventListener("pause", muRender);
+  return pl;
+}
+`)
+      .replace(play, () => `async function muPlay(i) {
+  if (!MU.list.length) return;
+  const request = MU.request = (MU.request || 0) + 1;
+  const isCurrent = () => MU.request === request;
+  MU.pending = true;
+  MU.cur = (i + MU.list.length) % MU.list.length;
+  const track = MU.list[MU.cur];
+  MU.player?.pause();
+  try {
+    if (track.builtin) {
+      LoopPlayer.wake();
+      MU.wa ||= muWire(new LoopPlayer());
+      MU.player = MU.wa;
+      MU.wa.volume = MU.vol;
+      MU.wa.loop = muLoops(track);
+      muRender();
+      if (await MU.wa.load(track.url, isCurrent) && isCurrent()) await MU.wa.play();
+    } else {
+      MU.audio ||= muWire(new Audio());
+      MU.player = MU.audio;
+      if (MU.url) URL.revokeObjectURL(MU.url);
+      MU.url = URL.createObjectURL(track.blob);
+      MU.audio.src = MU.url;
+      MU.audio.volume = MU.vol;
+      MU.audio.loop = muLoops(track);
+      muRender();
+      await MU.audio.play();
+    }
+  } catch {
+    if (isCurrent()) toast(${JSON.stringify(en ? "Could not play this track." : "Не удалось воспроизвести трек.")});
+  } finally {
+    if (isCurrent()) { MU.pending = false; muRender(); }
+  }
+}
+`)
+      .replace(playButton, () => `if (a === "play") {
+        if (MU.pending) {
+          ++MU.request;
+          MU.pending = false;
+          MU.player?.pause();
+          muRender();
+          return;
+        }
+        if (!MU.player?.src || (MU.player === MU.wa && !MU.wa.buf)) return muPlay(Math.max(0, MU.cur));
+        if (MU.player === MU.wa) LoopPlayer.wake();
+        MU.player.paused ? MU.player.play().catch(() => {}) : MU.player.pause();
+        return;
+      }`)
+      .replace('if (i === MU.cur) { MU.player?.pause(); MU.cur = -1; }',
+        'if (i === MU.cur) { ++MU.request; MU.pending = false; MU.player?.pause(); MU.player = null; MU.cur = -1; }')
+      .replace('const playing = !!MU.player && !MU.player.paused;', 'const playing = !MU.pending && !!MU.player && !MU.player.paused;')
+      .replace('textContent = playing ? "❚❚" : "▶";', 'textContent = playing || MU.pending ? "❚❚" : "▶";')
+      .replace(/p\.querySelector\("#mu-list"\)\.innerHTML = (MU\.list\.map[^]*?);\r?\n\}/, (_, list) => `const playlist = p.querySelector("#mu-list");
+  const signature = JSON.stringify(MU.list.map(track => [track.id, track.name]));
+  if (playlist.dataset.tracks !== signature) {
+    playlist.dataset.tracks = signature;
+    playlist.innerHTML = ${list};
+  }
+  playlist.querySelectorAll('[data-mu="pick"]').forEach(button => {
+    const active = Number(button.dataset.i) === MU.cur;
+    button.parentElement.classList.toggle("on", active);
+    if (active) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  });
+}`);
+  }
+
   function applyTo(code) {
     const preset = /\b(?:var|const|let) LOOK_PRESETS\s*=\s*\{/;
     const kpis = /\$\{\[\s*["']chart["']\s*,\s*["']trade["']\s*\]\.includes\(tab\)\s*\?\s*""\s*:\s*`<div class="kpis jkpis">/;
@@ -1001,7 +1095,7 @@
       'avgW: wins.length ? sw / wins.length : null, avgL: losses.length ? sl / losses.length : null, unitR: allR || !allP,',
       'avgW: upValues.length ? sw / upValues.length : null, avgL: downValues.length ? sl / downValues.length : null, unitR: allR,'
     );
-    return patchRoutes(patchSpotDemo(patchDemoStartup(updated)));
+    return patchMusic(patchRoutes(patchSpotDemo(patchDemoStartup(updated))));
   }
 
   function emptyJournalText() {

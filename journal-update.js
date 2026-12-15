@@ -211,6 +211,7 @@
       if (left > 0) return setTimeout(finish, left+10);
       update();
     }
+    form.onchange = event => { event.stopPropagation(); update(); };
     form.oninput = () => { session.result = ""; update(); };
     refill.onclick = () => {
       if (readOnly || state.balance > 0 || session.until > Date.now()) return;
@@ -250,6 +251,7 @@
       .replaceAll('S.current && S.docs.has(S.current) ? S.current : sorted()[0]?.[0]', 'S.docs.has(S.current) && !S.docs.get(S.current).demoBox ? S.current : sorted().find(([,x]) => !x.demoBox)?.[0]')
       .replace('sorted().filter(([, d]) => !d.importBox).map', 'sorted().filter(([, d]) => !d.importBox && !d.demoBox).map')
       .replace('x.title === "Без стратегии"', '!x.demoBox && x.title === "Без стратегии"')
+      .replace('t.tagName === "SELECT" && t.id !== "note-kind"', 't.tagName === "SELECT" && !t.closest("#tr-root, [data-journal-controls], [data-analysis-picker], .th-wheel") && t.id !== "note-kind"')
       .replace('function navKey() {','function navKey() { if (S.current === "@practiceWheel") return "wheel";')
       .replace('const k = navKey();', 'const k = navKey(); box.dataset.thWheel = S.current === "@practiceWheel" ? "active" : "";')
       .replace(entry, `window.TradeHushJournal.bindWheel(() => {

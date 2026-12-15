@@ -34,7 +34,8 @@
       const bar = nav?.getBoundingClientRect();
       const minX = left + gap;
       const minY = Math.max(top, !mobile.matches && bar?.height ? bar.bottom : top) + gap;
-      const floor = mobile.matches && bar?.height ? Math.min(bottom, bar.top) : bottom;
+      const bottomNav = mobile.matches && !document.documentElement.hasAttribute("data-th-side-nav");
+      const floor = bottomNav && bar?.height ? Math.min(bottom, bar.top) : bottom;
       return {
         minX, minY, width, height,
         maxX: Math.max(minX, right - width - gap),
@@ -50,6 +51,11 @@
           x < reserved.right + gap && x + area.width > reserved.left - gap &&
           y < reserved.bottom + gap && y + area.height > reserved.top - gap) {
         y = Math.max(area.minY, reserved.top - area.height - gap);
+      }
+      const handle = mobile.matches && document.getElementById("th-nav-handle")?.getBoundingClientRect();
+      if (handle?.width && x + area.width > handle.left - gap &&
+          y < handle.bottom + gap && y + area.height > handle.top - gap) {
+        x = Math.max(area.minX, handle.left - area.width - gap);
       }
       button.style.setProperty("--hush-x", x + "px");
       button.style.setProperty("--hush-y", y + "px");

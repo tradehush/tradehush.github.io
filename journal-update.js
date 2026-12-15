@@ -161,13 +161,22 @@
     }
   }, true);
 
-  let wheelOpen, wheelState;
+  let wheelOpen, lifeOpen, wheelState;
   let wheelListenerBound = false;
-  function bindWheel(open) {
+  function bindWheel(open, openLife) {
     wheelOpen = open;
+    lifeOpen = openLife;
     if (wheelListenerBound) return;
     wheelListenerBound = true;
     window.addEventListener("click", event => {
+      const lifeTrigger = event.target.closest?.('[data-nav="life"]');
+      if (lifeTrigger && lifeOpen) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        if(lifeTrigger.hasAttribute("data-life-today"))window.HushLife?.goToday();
+        lifeOpen();
+        return;
+      }
       const trigger = event.target.closest?.('#nav-items [data-nav="wheel"], .nav-menu [data-journal-nav-shortcut="wheel"]');
       if (!trigger || !document.getElementById("sheet")) return;
       event.stopImmediatePropagation();
@@ -278,13 +287,20 @@
       .replace('sorted().filter(([, d]) => !d.importBox).map', 'sorted().filter(([, d]) => !d.importBox && !d.demoBox).map')
       .replace('x.title === "Без стратегии"', '!x.demoBox && x.title === "Без стратегии"')
       .replace('t.tagName === "SELECT" && t.id !== "note-kind"', 't.tagName === "SELECT" && !t.closest("#tr-root, [data-journal-controls], [data-analysis-picker], .th-wheel") && t.id !== "note-kind"')
-      .replace('function navKey() {','function navKey() { if (S.current === "@practiceWheel") return "wheel";')
-      .replace('const k = navKey();', 'const k = navKey(); box.dataset.thWheel = S.current === "@practiceWheel" ? "active" : "";')
+      .replace('function navKey() {','function navKey() { if (S.current === "@practiceWheel") return "wheel"; if (S.current === "@life") return "life";')
+      .replace('const k = navKey();', 'const k = navKey(); box.dataset.thWheel = S.current === "@practiceWheel" ? "active" : ""; box.dataset.thLife = S.current === "@life" ? "active" : "";')
       .replace(entry, `window.TradeHushJournal.bindWheel(() => {
         closeMenus();
         openView("@practiceWheel");
-      });
+      }, () => { closeMenus(); openView("@life"); });
       function renderSheet() {
+        if (S.current === "@life") {
+          renderNav();
+          $("#app").classList.add("editing");
+          renderedJson = "";
+          $("#sheet").innerHTML = '<header class="sheet-head"><div class="head-top"><h2 class="view-title">${en?"Personal diary":"Дневник дня"}</h2></div></header>' + (!S.loaded || S.viewing || S.readOnly ? '<section class="sec"><p class="hint">' + (!S.loaded ? ${JSON.stringify(en?"Loading planner…":"Загружаю планы…")} : ${JSON.stringify(en?"Open your own account to use the planner.":"Откройте свой аккаунт, чтобы пользоваться планами.")}) + '</p></section>' : "");
+          return;
+        }
         if (S.current === "@practiceWheel") {
           renderNav();
           $("#app").classList.add("editing");
@@ -292,13 +308,25 @@
           window.TradeHushJournal.showWheel($("#sheet"), S.settings, locked(), saveSettings);
           return;
         }`)
-      .replace('const isView = id => ', 'const isView = id => id === "@practiceWheel" || ')
+      .replace('const isView = id => ', 'const isView = id => id === "@life" || id === "@practiceWheel" || ')
       .replace('if (!$("#tvchart")) return;', 'if ($("#tvchart") !== el) return;')
       .replace('if (!$("#jchart")) return;', 'if ($("#jchart") !== el) return;');
   }
 
   const observedNavigation = new WeakSet();
   function mountNavigation(nav) {
+    const home = nav.querySelector('[data-nav="today"] span');
+    if(home)home.textContent=en?"Home":"Главная";
+    if(lifeOpen && window.HushLife && !nav.querySelector('[data-nav="life"]')){
+      const life=document.createElement("button");
+      life.type="button";life.className="nav-b";life.dataset.nav="life";
+      const label=document.createElement("span");
+      label.textContent=en?"Planner":"Планы";
+      life.setAttribute("aria-label",en?"Personal diary":"Повседневный дневник");
+      life.setAttribute("aria-current",nav.dataset.thLife==="active"?"page":"false");
+      life.append(label);
+      nav.querySelector('[data-nav="today"]')?.after(life);
+    }
     if (wheelOpen && !nav.querySelector('[data-nav="wheel"]')) {
       const wheel = document.createElement("button");
       wheel.type = "button";
@@ -737,7 +765,7 @@
     const left = active.getBoundingClientRect().left;
     const changed = page !== previousPage;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (changed && previousLeft != null && !reduced && active.animate && active.offsetWidth) {
+    if (changed && previousLeft != null && !reduced && matchMedia("(min-width: 921px)").matches && active.animate && active.offsetWidth) {
       const distance = Math.min(140, Math.max(-140, previousLeft-left));
       active.animate([{transform:`translateX(${distance}px)`,opacity:0},{transform:"translateX(0)",opacity:1}],
         {duration:285,easing:"cubic-bezier(.2,.8,.2,1)"});
@@ -894,6 +922,10 @@
         .replace('setTimeout(lossAlert, 700);', 'window.TradeHushJournal.mountNavigation(box);\n  setTimeout(lossAlert, 700);');
     }
 
+    updated = updated.replace(
+      /(<h2 class="view-title">)(?:Сегодня|Today)(<\/h2>)/,
+      `$1${en?"Home":"Главная"}$2`
+    );
     const upload = /\bconst phAdd\s*=\s*async files\s*=>/;
     const onPaste = /\bconst onPaste\s*=\s*e\s*=>\s*\{\s*if\s*\(!document\.body\.contains\(m\)\)/;
     if (upload.test(updated) && onPaste.test(updated)) {
@@ -904,8 +936,9 @@
     updated = updated.replace("window.TradeHushJournal.mountNavigation(box);", `$&
     window.HushLife?.connect({
       user:store.me,
-      active:()=>S.loaded && !S.viewing && !S.readOnly && !locked(),
-      onToday:()=>S.current==="@today",
+      active:()=>S.loaded && !S.viewing && !S.readOnly,
+      onHome:()=>S.current==="@today",
+      onLife:()=>S.current==="@life",
       currency:()=>jcfg().cur||"USDT",
       get:()=>S.settings.hushLife,
       async save(plan){

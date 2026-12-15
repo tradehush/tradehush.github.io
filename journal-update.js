@@ -559,7 +559,13 @@
     if (!row || head.querySelector(".pause-banner,.th-hush") || !head.querySelector(".head-top button")) return;
     const buddy = document.createElement("span");
     buddy.className = "th-hush";
-    buddy.setAttribute("aria-hidden","true");
+    if(window.HushChat){
+      buddy.setAttribute("role","button");
+      buddy.tabIndex=0;
+      buddy.setAttribute("aria-label",en?"Chat with HUSH":"Спросить HUSH");
+      buddy.onclick=()=>window.HushChat.open();
+      buddy.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();window.HushChat.open()}};
+    }else buddy.setAttribute("aria-hidden","true");
     const portrait = new Image();
     portrait.alt = "";
     portrait.onload = () => buddy.classList.add("ready");
@@ -800,6 +806,28 @@
         "const phAdd = window.TradeHushJournal.guardPhotoUploads(m, uploadTradePhotos, phDiscard);\n  $&");
     }
     if (!updated.includes("TradeHushJournal.mountNavigation(box)")) updated = updated.replace("setTimeout(lossAlert, 700);", "window.TradeHushJournal.mountNavigation(box); $&");
+    updated = updated.replace("window.TradeHushJournal.mountNavigation(box);", `$&
+    window.HushChat?.mount(store.me,S.viewing,(days,scope)=>{
+      if(!S.loaded || S.viewing || S.readOnly || document.body.classList.contains("gated"))return null;
+      const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1);
+      const rows=window.TradeHushJournal.sourceRows(journalRows(),scope).filter(x=>{
+        const date=tradeTime(x.t,"out");
+        return !days || date>=start.getTime() && date<=Date.now();
+      }).sort((a,b)=>tradeTime(a.t,"out")-tradeTime(b.t,"out"));
+      const st=jStats(rows);
+      function common(tags,labels){
+        const freq=new Map();
+        for(const x of rows)for(const k of new Set(tags(x.t)||[])){
+          const label=labels[k]?.l||labels[k];if(typeof label==="string")freq.set(label,(freq.get(label)||0)+1);
+        }
+        const top=[...freq].sort((a,b)=>b[1]-a[1])[0];
+        return top ? top[0]+" × "+top[1] : "";
+      }
+      const last=rows.filter(x=>Number.isFinite(x.r??x.pnl)).slice(-2);
+      return {count:st.count,n:st.n,wins:st.wins,losses:st.losses,wr:st.wr,pnl:st.pnl,cur:jcfg().cur||"",
+        partial:rows.some(x=>!Number.isFinite(x.pnl)),streak:last.length===2&&last.every(x=>(x.r??x.pnl)<0),
+        error:common(t=>t.mistakes,MIST),feel:common(t=>t.emo?.in,EMO)};
+    });`);
     return patchRoutes(patchDemoTradingView(patchDemoStartup(updated)));
   }
 

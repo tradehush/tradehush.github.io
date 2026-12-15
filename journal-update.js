@@ -888,7 +888,13 @@
         return top ? top[0]+" × "+top[1] : "";
       }
       const last=rows.filter(x=>Number.isFinite(x.r??x.pnl)).slice(-2);
-      return {count:st.count,n:st.n,wins:st.wins,losses:st.losses,wr:st.wr,pnl:st.pnl,cur:scope==="demo"?"USD":jcfg().cur||"",
+      const holding=rows.map(({t})=>{
+        if(!(t.entryTs || t.date && t.time) || !(t.exitTs || t.exitDate && t.exitTime))return NaN;
+        return (tradeTime(t,"out")-tradeTime(t,"in"))/60000;
+      }).filter(n=>Number.isFinite(n) && n>=0).sort((a,b)=>a-b);
+      const mid=Math.floor(holding.length/2);
+      const medianHoldMinutes=holding.length?Math.round((holding[mid]+holding[Math.floor((holding.length-1)/2)])/2):null;
+      return {holdingSample:holding.length,medianHoldMinutes,count:st.count,n:st.n,wins:st.wins,losses:st.losses,wr:st.wr,pnl:st.pnl,cur:scope==="demo"?"USD":jcfg().cur||"",
         partial:rows.some(x=>!Number.isFinite(x.pnl)),streak:last.length===2&&last.every(x=>(x.r??x.pnl)<0),
         error:common(t=>t.mistakes,MIST),feel:common(t=>t.emo?.in,EMO)};
     });`);

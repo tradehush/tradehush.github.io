@@ -849,10 +849,32 @@
     }
     if (!updated.includes("TradeHushJournal.mountNavigation(box)")) updated = updated.replace("setTimeout(lossAlert, 700);", "window.TradeHushJournal.mountNavigation(box); $&");
     updated = updated.replace("window.TradeHushJournal.mountNavigation(box);", `$&
+    window.HushLife?.connect({
+      user:store.me,
+      active:()=>S.loaded && !S.viewing && !S.readOnly && !locked(),
+      onToday:()=>S.current==="@today",
+      currency:()=>jcfg().cur||"USDT",
+      get:()=>S.settings.hushLife,
+      async save(plan){
+        if(!this.active() || store.me!==this.user)throw Error("Session changed");
+        const settings=S.settings,old=settings.hushLife;
+        settings.hushLife=plan;
+        try{await store.save("_settings",clone(settings))}
+        catch(e){if(settings.hushLife===plan)settings.hushLife=old;throw e}
+      },
+      stats(start,end,scope){
+        const rows=window.TradeHushJournal.sourceRows(journalRows(scope),scope).filter(x=>{
+          const out=tradeTime(x.t,"out");
+          return out>=start && out<end && out<=Date.now();
+        });
+        const values=rows.map(x=>x.pnl).filter(Number.isFinite);
+        return {total:values.length?values.reduce((a,b)=>a+b,0):null,partial:values.length!==rows.length};
+      }
+    });
     window.HushChat?.mount(store.me,S.viewing,(days,scope)=>{
       if(!S.loaded || S.viewing || S.readOnly || document.body.classList.contains("gated"))return null;
       const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1);
-      const rows=window.TradeHushJournal.sourceRows(journalRows(),scope).filter(x=>{
+      const rows=window.TradeHushJournal.sourceRows(journalRows(scope),scope).filter(x=>{
         const date=tradeTime(x.t,"out");
         return !days || date>=start.getTime() && date<=Date.now();
       }).sort((a,b)=>tradeTime(a.t,"out")-tradeTime(b.t,"out"));
@@ -866,7 +888,7 @@
         return top ? top[0]+" × "+top[1] : "";
       }
       const last=rows.filter(x=>Number.isFinite(x.r??x.pnl)).slice(-2);
-      return {count:st.count,n:st.n,wins:st.wins,losses:st.losses,wr:st.wr,pnl:st.pnl,cur:jcfg().cur||"",
+      return {count:st.count,n:st.n,wins:st.wins,losses:st.losses,wr:st.wr,pnl:st.pnl,cur:scope==="demo"?"USD":jcfg().cur||"",
         partial:rows.some(x=>!Number.isFinite(x.pnl)),streak:last.length===2&&last.every(x=>(x.r??x.pnl)<0),
         error:common(t=>t.mistakes,MIST),feel:common(t=>t.emo?.in,EMO)};
     });`);

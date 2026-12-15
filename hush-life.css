@@ -1,0 +1,86 @@
+.hl {font:14px/1.45 var(--f-body);color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;--tint:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.hl-board {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);gap:22px;padding:22px clamp(16px,2vw,28px);border-top:1px solid var(--line)}
+.hl-left,.hl-right,.hl-summary>div {min-width:0}
+.hl-right {border:1px solid var(--line);border-radius:18px;padding:16px;background:linear-gradient(140deg,var(--tint),var(--sunk) 65%);align-self:start}
+.hl h2,.hl h3,.hl p {margin:0;color:var(--ink)}
+.hl h2 {font-size:19px;letter-spacing:-.03em}
+.hl h3 {font-size:16px}
+.hl small,.hl-foot,.hl-summary span {font-size:12px;color:var(--muted)}
+.hl-line {display:flex;align-items:center;gap:9px;min-width:0}
+.hl button,.hl-dialog :is(input:not([type=checkbox]),select) {border:1px solid var(--line);border-radius:11px;padding:8px 12px;color:var(--ink);background:var(--soft);font:inherit;min-width:0;min-height:38px;cursor:pointer}
+.hl button:not(:disabled):hover,.hl button:focus-visible {border-color:var(--accent)}
+.hl button:disabled {opacity:.45;cursor:default}
+.hl button.hl-accent {background:var(--accent);color:var(--on-accent);font-weight:650}
+.hl button.hl-text {background:none;border-color:transparent;padding:4px 6px;font-size:13px;font-weight:550;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--accent)}
+.hl-heading small,.hl-notice small {letter-spacing:.1em;font-size:10px;font-weight:650}
+.hl-heading button,.hl-range button:last-child,.hl-right>.hl-line:first-child button {margin-left:auto}
+.hl-range {margin:8px 0}
+.hl-range b {font-weight:550;font-size:14px}
+.hl-range button:not(:last-child),.hl-close {font-size:22px!important;padding:0!important;width:36px}
+.hl-week,.hl-choose {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.hl-week button {display:grid;justify-items:center;gap:1px;padding:7px 0;background:var(--sunk);font-size:12px;color:var(--muted)}
+.hl-week b {font-size:18px;color:var(--ink);font-weight:550}
+.hl-week .hl-now b {text-decoration:underline var(--accent) 2px;text-underline-offset:2px}
+.hl-week button[aria-pressed=true],.hl-modes button[aria-pressed=true],.hl-choose input:checked+span {border-color:var(--accent);background:var(--tint);color:var(--ink)}
+.hl-empty {color:var(--muted);padding:16px 0;text-align:center}
+.hl-list {margin-top:8px;max-height:300px;overflow:auto}
+.hl-task {display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid var(--line)}
+.hl button.hl-check {width:27px;height:27px;min-height:0;border-radius:50%;padding:0;flex:none}
+.hl [data-state=done] .hl-check {color:var(--on-accent);background:var(--accent)}
+.hl [data-state=done] .hl-edit span,.hl [data-state=skip] .hl-edit span {text-decoration:line-through;color:var(--muted)}
+.hl button.hl-edit {display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;text-align:left;background:none;border-color:transparent;flex:1;padding:6px}
+.hl-edit i {font-size:18px;color:var(--muted);font-style:normal}
+.hl-edit time {font-weight:650}
+.hl-foot {justify-content:space-between;border-top:1px solid var(--line);padding-top:5px;flex-wrap:wrap}
+.hl-modes {margin-top:9px;gap:6px}
+.hl-modes button {flex:1;font-size:13px;padding:6px}
+.hl-summary {gap:16px;margin:17px 0 12px}
+.hl-summary strong {display:block;font-size:clamp(18px,1.55vw,24px);letter-spacing:-.04em}
+.hl-ring {border-radius:50%;width:78px;aspect-ratio:1;flex:none;padding:6px;background:conic-gradient(var(--accent) var(--pct),var(--line) 0)}
+.hl-ring b {display:grid;place-items:center;height:100%;border-radius:50%;background:var(--panel);font-size:17px}
+.hl .hl-alerts {display:flex;align-items:center;gap:9px;cursor:pointer;min-height:36px}
+.hl-right .hl-alerts {margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.hl input[type=checkbox] {width:18px;height:18px;accent-color:var(--accent);margin:0}
+.hl-dialog,.hl-notice {background:var(--panel);border:1px solid var(--line);border-radius:21px;padding:20px;box-shadow:0 20px 70px #0006}
+.hl-dialog {width:min(440px,calc(100vw - 24px));max-height:92dvh;margin:auto;overflow:auto}
+.hl-dialog::backdrop {background:#08090bc2;backdrop-filter:blur(4px)}
+.hl-dialog form,.hl-dialog label {display:grid;gap:7px;min-width:0}
+.hl-dialog form {gap:15px}
+.hl-dialog .hl-line {justify-content:space-between}
+.hl-dialog :is(input:not([type=checkbox]),select) {font-size:16px;width:100%;background:var(--sunk);color:var(--ink)}
+.hl-dialog fieldset {border:0;margin:0;padding:0;min-width:0}
+.hl-dialog legend {margin-bottom:8px}
+.hl-pair {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hl-choose label {position:relative;cursor:pointer}
+.hl-choose input {position:absolute;opacity:0}
+.hl-choose span {text-align:center;padding:7px 0;border:1px solid var(--line);border-radius:9px}
+.hl-choose input:focus-visible+span {outline:2px solid var(--ink)}
+.hl .hl-danger,.hl-error {color:var(--down)}
+.hl-error {grid-column:1/-1}
+.hl-error:empty {display:none}
+.hl-actions button {flex:1}
+.hl-notice {position:fixed;z-index:45;right:16px;top:82px;width:min(380px,calc(100vw - 32px));border-top:2px solid var(--accent);padding:15px}
+.hl-notice img {width:68px}
+.hl-responses {margin-top:12px;flex-wrap:wrap;gap:5px}
+.hl-responses button {flex:auto;padding:7px;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ .hl-notice {animation:hl-hello .3s ease-out}
+ .hl-notice img {animation:hl-nod .75s ease-out}
+ .hl button {transition:border-color .15s,background .15s}
+}
+@keyframes hl-hello {from{translate:0 -10px;opacity:0}}
+@keyframes hl-nod {40%{transform:rotate(-9deg) scale(.93)}}
+@media(max-width:850px){.hl-board{grid-template-columns:1fr;gap:12px}.hl-notice{top:calc(12px + env(safe-area-inset-top))}}
+@media(max-width:520px){
+ .hl-board {padding:16px 12px}
+ .hl-right,.hl-dialog {padding:13px}
+ .hl-week,.hl-choose,.hl-range {gap:4px}
+ .hl-range b,.hl button.hl-text {font-size:12px}
+ .hl-range button:not(:last-child){width:29px}
+ .hl-foot {gap:0}
+ .hl button.hl-edit{gap:6px}
+ .hl-heading small {display:none}
+ .hl-summary {margin:12px 0}
+ .hl-ring {width:65px}
+ .hl-week b {font-size:16px}
+}

@@ -298,7 +298,7 @@
           renderNav();
           $("#app").classList.add("editing");
           renderedJson = "";
-          $("#sheet").innerHTML = '<header class="sheet-head"><div class="head-top"><h2 class="view-title">${en?"Personal diary":"Дневник дня"}</h2></div></header>' + (!S.loaded || S.viewing || S.readOnly ? '<section class="sec"><p class="hint">' + (!S.loaded ? ${JSON.stringify(en?"Loading planner…":"Загружаю планы…")} : ${JSON.stringify(en?"Open your own account to use the planner.":"Откройте свой аккаунт, чтобы пользоваться планами.")}) + '</p></section>' : "");
+          $("#sheet").innerHTML = '<header class="sheet-head hl-scene-head" data-th-scene="plan"><div class="head-top"><h2 class="view-title">${en?"Personal diary":"Дневник дня"}</h2></div><img class="hl-scene-art" src="scene-plan.v1.webp" alt=""></header>' + (!S.loaded || S.viewing || S.readOnly ? '<section class="sec"><p class="hint">' + (!S.loaded ? ${JSON.stringify(en?"Loading planner…":"Загружаю планы…")} : ${JSON.stringify(en?"Open your own account to use the planner.":"Откройте свой аккаунт, чтобы пользоваться планами.")}) + '</p></section>' : "");
           return;
         }
         if (S.current === "@practiceWheel") {
@@ -430,10 +430,14 @@
       meta.innerHTML = `<div class="review-instrument"><strong>${escapeHtml(t.sym || "—")}</strong><span class="review-side review-side-${side}">${labels[side]}</span>${outcome}</div>
         <p>${[tradeDate(t), d.title].filter(Boolean).map(escapeHtml).join(" / ")}</p>`;
       photos = (t.photos || []).filter(photo => photo?.id);
-      media.hidden = !photos.length;
+      media.hidden = false;
       card.toggleAttribute("data-has-photos", Boolean(photos.length));
       if (photos.length) showPhoto(0);
-      else media.replaceChildren();
+      else media.innerHTML = `<div class="review-empty" data-th-scene="review">
+        <img src="scene-review.v1.webp" alt="">
+        <span><strong>${en?"No trade screenshot":"Снимка сделки пока нет"}</strong>
+        <small>${open.dataset.j==="chart-trade"?"":en?"Attach a chart to revisit the entry and exit.":"Добавьте график, чтобы вернуться к точкам входа и выхода."}</small></span>
+      </div>`;
     }
 
     select.addEventListener("change", showTrade);

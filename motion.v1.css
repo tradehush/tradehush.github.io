@@ -1,0 +1,98 @@
+@property --pct {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+#sheet .hl-scene-head {
+  position: relative;
+  isolation: isolate;
+  min-height: 106px;
+  align-content: center;
+  padding-inline-end: max(144px, 30%);
+  background: radial-gradient(ellipse at 87% 90%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 56%),var(--panel);
+}
+
+.hl-scene-art {
+  position: absolute;
+  inset: auto clamp(12px,4vw,47px) -8px auto;
+  width: clamp(94px,19vw,174px);
+  max-height: 133px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 12px #0007);
+}
+
+#sheet .hl-home {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 8px 14px;
+  border-bottom-color: color-mix(in srgb,var(--accent) 24%,var(--line));
+  background: linear-gradient(95deg,color-mix(in srgb,var(--accent) 9%,var(--panel)),var(--panel) 64%);
+}
+.hl-home-icon { width: clamp(45px,9vw,66px); }
+.hl-home-icon img { display:block;width:100%;filter:drop-shadow(0 5px 6px #0005); }
+.hl-home .hl-home-plan { min-width:0; }
+#sheet .hl-home-next { font-size:clamp(14px,1.35vw,18px); }
+
+#sheet .hl-week button[aria-pressed=true],
+#sheet .hl-modes button[aria-pressed=true] {
+  box-shadow: inset 0 1px color-mix(in srgb,var(--accent) 32%,transparent), 0 3px 12px #0002;
+}
+#sheet .hl-ring {
+  box-shadow: 0 6px 12px #0004, inset 0 0 0 1px color-mix(in srgb,var(--ink) 15%,transparent);
+}
+#sheet .hl-ring b {
+  box-shadow: inset 0 2px 6px #0004;
+}
+
+#sheet .review-empty {
+  background: radial-gradient(ellipse at 10% 110%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 70%), var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(80px,155px) minmax(0,1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 8px 16px;
+  min-height: 112px;
+  overflow: clip;
+}
+#sheet .review-empty img { width:100%; height:104px; object-fit:contain; filter: drop-shadow(0 7px 8px #0006); pointer-events:none; }
+#sheet .review-empty strong,#sheet .review-empty small { display:block; overflow-wrap:anywhere; }
+#sheet .review-empty small { color:var(--muted); line-height:1.45; }
+@media (min-width:921px) {
+  #sheet .review-card:not([data-has-photos]) { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:stretch; }
+  #sheet .review-card:not([data-has-photos]) .review-info {
+    grid-template-columns:minmax(0,1fr);
+    align-content:center;
+  }
+}
+
+#sheet .wh-face { box-shadow:0 12px 25px #0006,0 0 0 6px var(--soft),0 0 0 7px var(--line); }
+#sheet .wh-core {
+  background:linear-gradient(145deg,var(--raise),var(--panel) 66%);
+  box-shadow:inset 0 1px color-mix(in srgb,var(--ink) 17%,transparent),0 3px 13px #0007;
+}
+@media (max-width:560px) {
+  #sheet .hl-home { grid-template-columns:52px minmax(0,1fr); }
+  #sheet .hl-home button { grid-column:2; justify-self:start; }
+  #sheet .hl-scene-head { min-height:90px; padding-inline-end:110px; }
+  #sheet .review-empty { grid-template-columns:75px minmax(0,1fr); min-height:88px; padding:6px 10px; }
+  #sheet .review-empty img { height:72px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  [data-th-scene] img {
+    transform: translate(var(--scene-x,0px),var(--scene-y,0px));
+    transition:transform .42s cubic-bezier(.2,.75,.3,1);
+  }
+  .hl-scene-head img,.review-empty img { animation: th-object-in .39s ease-out backwards; }
+  #sheet .hl-week button, #sheet .hl-modes button, #sheet .review-actions button {
+    transition:background-color .17s,border-color .17s,transform .15s,box-shadow .17s;
+  }
+  #sheet .hl-week button:active, #sheet .hl-modes button:active, #sheet .review-actions button:active {
+    transform:scale(.97);
+  }
+}
+@keyframes th-object-in { from { opacity:0; translate:0 7px; scale:.97; } }

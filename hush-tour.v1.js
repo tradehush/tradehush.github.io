@@ -28,13 +28,13 @@
     status = dialog.querySelector(".hush-tour-status");
     const done = dialog.querySelector(".hush-tour-done");
 
-    video.poster = asset("poster.jpg");
+    video.poster = asset("poster.v2.jpg");
     for (const [language, name] of [["ru", "Русские"], ["en", "English"]]) {
       const track = document.createElement("track");
       track.kind = "captions";
       track.srclang = language;
       track.label = name;
-      track.src = asset(language + ".vtt");
+      track.src = asset(language + ".v2.vtt");
       track.default = language === (en ? "en" : "ru");
       video.append(track);
     }
@@ -68,7 +68,7 @@
   function show() {
     prepareDialog();
     if (dialog.open) return;
-    video.src = asset("intro.v1.mp4");
+    video.src = asset("intro.v2.mp4");
     dialog.showModal();
   }
 

@@ -337,11 +337,17 @@ button.review-shot { cursor: zoom-in }
 .th-hush.ready { visibility:visible }
 .th-hush img { display:block; width:100%; height:100%; filter:drop-shadow(0 3px 3px #0005) }
 .th-hush i {
-  position:absolute; width:5.8%; height:12.5%; top:35.75%; left:36.85%; border-radius:60%;
+  position:absolute; width:5.8%; height:11%; top:32%; left:36.85%; border-radius:60%;
   background:color-mix(in srgb,currentColor 68%,white);
   box-shadow:0 0 4px currentColor,0 0 11px currentColor,inset 0 1px 2px #fff9;
 }
 .th-hush i:last-child { left:57.35% }
+.th-hush-smile {
+  position:absolute; top:41%; left:44%; width:12%; height:5%;
+  box-sizing:border-box; border-bottom:2px solid currentColor; border-radius:0 0 50% 50%;
+  color:color-mix(in srgb,var(--hush-eye,var(--accent)) 70%,white);
+  filter:drop-shadow(0 0 3px currentColor);
+}
 @keyframes hush-blink { 0%,44%,48%,100% { scale:1 } 46% { scale:1.04 .09 } }
 @keyframes hush-hello { from { opacity:0; transform:translateY(7px) scale(.91) rotate(-6deg) } }
 @media(prefers-reduced-motion:no-preference) {

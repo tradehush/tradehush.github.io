@@ -700,9 +700,12 @@
     portrait.alt = "";
     portrait.onload = () => buddy.classList.add("ready");
     portrait.onerror = () => buddy.remove();
-    buddy.append(portrait,document.createElement("i"),document.createElement("i"));
+    const smile = document.createElement("span");
+    smile.className = "th-hush-smile";
+    smile.setAttribute("aria-hidden", "true");
+    buddy.append(portrait, smile, document.createElement("i"), document.createElement("i"));
     row.append(buddy);
-    portrait.src = "hush.webp";
+    portrait.src = "hush-home.v1.webp";
     const quiet = reduceMotion;
     let pending = 0;
     head.addEventListener("pointermove", e => {

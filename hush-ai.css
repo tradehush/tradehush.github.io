@@ -68,15 +68,30 @@ body:has(#ha.ha-still) .th-hush,body:has(#ha.ha-still) .th-hush i {animation:non
 @media(max-height:500px){#ha .ha-log:has(> :only-child)::before{display:none}}
 
 #ha .ha-welcome {
-  position:fixed; right:22px; bottom:84px; z-index:39;
-  max-width:min(320px,calc(100vw - 28px)); padding:12px 14px;
-  border:1px solid var(--line); border-radius:17px;
+  position:fixed; left:var(--ha-bubble-x); top:var(--ha-bubble-y); z-index:39;
+  display:flex; align-items:center; gap:7px; width:max-content;
+  max-width:min(300px,calc(100vw - 24px)); padding:7px 8px 7px 12px;
+  --ha-bubble-border:color-mix(in srgb,var(--accent) 28%,var(--line));
+  border:1px solid var(--ha-bubble-border); border-radius:14px;
   color:var(--ink); background:var(--panel); box-shadow:0 6px 26px #0005;
 }
-#ha .ha-welcome p { margin:0 0 8px; overflow-wrap:anywhere; font-weight:650 }
-#ha .ha-welcome-actions { display:flex; flex-wrap:wrap; gap:5px }
-#ha .ha-welcome-actions button { min-height:32px; padding:4px 9px; font-size:12px }
-#ha .ha-welcome-close { margin-left:auto }
+#ha .ha-welcome[hidden] { display:none }
+#ha .ha-welcome[data-unplaced] { visibility:hidden }
+#ha .ha-welcome::after {
+  content:""; position:absolute; pointer-events:none; left:var(--ha-bubble-tail); bottom:-6px;
+  width:10px; height:10px; transform:translateX(-50%) rotate(45deg);
+  border-right:1px solid var(--ha-bubble-border); border-bottom:1px solid var(--ha-bubble-border);
+  border-bottom-right-radius:2px; background:var(--panel);
+}
+#ha .ha-welcome p { margin:0; min-width:0; overflow-wrap:anywhere; font-size:13px; font-weight:650 }
+#ha .ha-welcome-actions { display:flex; flex:none; gap:2px; align-items:center }
+#ha .ha-welcome-actions button {
+  width:28px; min-height:32px; border:1px solid transparent; padding:0; background:transparent;
+  color:var(--muted); line-height:1;
+}
+#ha .ha-welcome-actions button:hover,#ha .ha-welcome-actions button:focus-visible { color:var(--ink) }
+#ha .ha-welcome-actions svg { width:13px; height:13px; stroke:currentColor; stroke-width:1.75; fill:none; stroke-linecap:round; stroke-linejoin:round }
+#ha .ha-welcome-close { font-size:17px }
 #ha .ha-name { display:grid; gap:6px; margin-bottom:6px }
 #ha .ha-name input {
   width:100%; min-height:42px; padding:8px 10px; box-sizing:border-box;
@@ -84,7 +99,4 @@ body:has(#ha.ha-still) .th-hush,body:has(#ha.ha-still) .th-hush i {animation:non
   font:16px var(--f-body);
 }
 #ha .ha-name input:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
-@media(max-width:920px) {
-  #ha .ha-welcome { right:14px; bottom:calc(145px + env(safe-area-inset-bottom,0px)) }
-}
 @media print { #ha .ha-welcome { display:none } }

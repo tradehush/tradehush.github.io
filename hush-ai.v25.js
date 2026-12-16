@@ -115,6 +115,7 @@
   const labels={day:t("Сегодня","Today"),week:t("Отчёт за неделю","Weekly report"),stats:t("Моя статистика","My stats"),mistakes:t("Эмоции и ошибки","Emotions and mistakes")};
   let host,dialog,log,input,options,launcher,profile,session,read,permit=false,epoch=0,mode="real",voice,recording;
   let welcome, welcomeTimer, welcomed = false, welcomeWavePending = false, intro;
+  let welcomeFrame = 0, welcomeObserver;
   const nameLimit = 40;
   const cleanName = value => String(value ?? "").replace(/\s+/g," ").trim().slice(0,nameLimit);
   const preferredName = () => cleanName($("#ha-name")?.value);
@@ -135,8 +136,45 @@
     }catch{}
   }
 
+  function positionWelcome() {
+    welcomeFrame=0;
+    if(welcome.hidden)return;
+    const viewport=window.visualViewport;
+    const viewLeft=viewport?.offsetLeft ?? 0;
+    const viewTop=viewport?.offsetTop ?? 0;
+    const viewWidth=viewport?.width ?? document.documentElement.clientWidth;
+    const viewHeight=viewport?.height ?? document.documentElement.clientHeight;
+    const gap=10, inset=12;
+    const {width,height}=welcome.getBoundingClientRect();
+    const actors=[$("#sheet .th-hush.ready"),launcher.querySelector(".ha-face")];
+    const anchor=actors.flatMap(actor=>{
+      if(!actor || getComputedStyle(actor).visibility!=="visible")return [];
+      const rect=actor.getBoundingClientRect();
+      const winter=document.documentElement;
+      const tallOutfit=winter.hasAttribute("data-winter") && /^(hat|antlers)$/.test(winter.dataset.winterOutfit);
+      const top=rect.top+(actor.classList.contains("is-3d")&&!tallOutfit ? Math.min(14,rect.height*.1) : 0);
+      return rect.width && rect.height && top-gap-height>=viewTop+inset &&
+        rect.bottom<=viewTop+viewHeight && rect.right>viewLeft && rect.left<viewLeft+viewWidth
+        ? [{left:rect.left,width:rect.width,top}] : [];
+    })[0];
+    welcome.toggleAttribute("data-unplaced",!anchor);
+    if(!anchor)return;
+    const center=anchor.left+anchor.width/2;
+    const left=Math.max(viewLeft+inset,Math.min(center-width/2,viewLeft+viewWidth-inset-width));
+    welcome.style.setProperty("--ha-bubble-x",left+"px");
+    welcome.style.setProperty("--ha-bubble-y",anchor.top-gap-height+"px");
+    welcome.style.setProperty("--ha-bubble-tail",Math.max(14,Math.min(center-left,width-14))+"px");
+  }
+
+  function queueWelcomePosition() {
+    if(!welcome.hidden&&!welcomeFrame)welcomeFrame=requestAnimationFrame(positionWelcome);
+  }
+
   function closeWelcome() {
     clearTimeout(welcomeTimer);
+    cancelAnimationFrame(welcomeFrame);
+    welcomeFrame=0;
+    welcomeObserver?.disconnect();
     welcome.hidden=true;
   }
 
@@ -147,8 +185,14 @@
     welcomed=true;
     welcomeWavePending=true;
     const message=greeting();
+    welcome.setAttribute("data-unplaced","");
     welcome.hidden=false;
     welcome.querySelector("[role=status]").textContent=message;
+    const sheet=$("#sheet");
+    if(sheet)welcomeObserver.observe(sheet,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+    welcomeObserver.observe(launcher,{attributes:true,attributeFilter:["class","style"]});
+    welcomeObserver.observe(document.documentElement,{attributes:true,attributeFilter:["data-winter","data-winter-outfit"]});
+    queueWelcomePosition();
     react("hello");
     if($("#ha-greet-voice").checked)speakLocal(message);
     welcomeTimer=setTimeout(closeWelcome,9000);
@@ -594,6 +638,7 @@
     $("#ha-speak").parentElement.hidden=!voice;
     $("#ha-greet-voice").disabled=!voice;
     welcome.querySelector(".ha-welcome-play").hidden=!voice;
+    queueWelcomePosition();
   }
   async function audio(){
     refreshVoice();
@@ -659,8 +704,12 @@
       <aside class="ha-welcome" hidden aria-label="HUSH">
         <p role="status"></p>
         <div class="ha-welcome-actions">
-          <button type="button" class="ha-welcome-play" hidden>${t("Озвучить","Play")}</button>
-          <button type="button" class="ha-welcome-name">${t("Имя","Name")}</button>
+          <button type="button" class="ha-welcome-play" aria-label="${t("Озвучить приветствие","Play greeting")}" title="${t("Озвучить","Play")}" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></svg>
+          </button>
+          <button type="button" class="ha-welcome-name" aria-label="${t("Указать имя","Set name")}" title="${t("Имя","Name")}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 13-13 4 4L7 21H3zM13 7l4 4"/></svg>
+          </button>
           <button type="button" class="ha-welcome-close" aria-label="${t("Закрыть приветствие","Dismiss greeting")}">×</button>
         </div>
       </aside>
@@ -698,6 +747,11 @@
     document.body.append(host);
     launcher=$(".ha-launch");dialog=$("#ha-chat");options=$(".ha-options");input=$(".ha-input");log=$(".ha-log");
     welcome=$(".ha-welcome");
+    welcomeObserver=new MutationObserver(queueWelcomePosition);
+    addEventListener("scroll",queueWelcomePosition,{capture:true,passive:true});
+    addEventListener("resize",queueWelcomePosition);
+    window.visualViewport?.addEventListener("resize",queueWelcomePosition);
+    window.visualViewport?.addEventListener("scroll",queueWelcomePosition);
     refreshVoice();
     window.speechSynthesis?.addEventListener("voiceschanged",refreshVoice);
     document.addEventListener("visibilitychange",maybeWelcome);

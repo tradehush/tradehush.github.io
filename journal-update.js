@@ -683,7 +683,7 @@
     </svg>`;
   }
 
-  // The Blender portrait doubles as the fallback while the full-body model loads.
+  // Lightweight mascot portrait with animated eyes.
   function mountHush(head) {
     const row = head.querySelector(".jkpis");
     if (!row || head.querySelector(".pause-banner,.th-hush") || !head.querySelector(".head-top button")) return;
@@ -699,15 +699,14 @@
     const portrait = new Image();
     portrait.alt = "";
     portrait.onload = () => buddy.classList.add("ready");
-    portrait.onerror = () => { if (!buddy.classList.contains("is-3d")) buddy.remove(); };
+    portrait.onerror = () => buddy.remove();
     buddy.append(portrait,document.createElement("i"),document.createElement("i"));
     row.append(buddy);
     portrait.src = "hush.webp";
-    window.TradeHushMascot?.attach(buddy, window.HushChat ? () => window.HushChat.open() : null);
     const quiet = reduceMotion;
     let pending = 0;
     head.addEventListener("pointermove", e => {
-      if (buddy.classList.contains("is-3d") || e.pointerType !== "mouse" || quiet() || pending) return;
+      if (e.pointerType !== "mouse" || quiet() || pending) return;
       pending = requestAnimationFrame(() => {
         pending = 0;
         if (!buddy.isConnected) return;

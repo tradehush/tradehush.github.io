@@ -955,7 +955,18 @@
 }`);
   }
 
+  function withoutSubscription(code) {
+    // The encrypted bundles still call these legacy hooks during startup and access refresh.
+    return code
+      .replace(/(?:async )?function subBar\(\)\s*\{[\s\S]*?^\}/m, "function subBar() {}")
+      .replace(/(?:async )?function subModal\(\)\s*\{[\s\S]*?^\}/m, "async function subModal() {}")
+      .replace(/^([ \t]*)setNote\(S\.isAdmin\s*\?[^\r\n]*\);/m,
+        (_, indent) => indent + 'setNote(S.isAdmin ? who + ' +
+          JSON.stringify(en ? " · administrator" : " · администратор") + ' : who);');
+  }
+
   function applyTo(code) {
+    code = withoutSubscription(code);
     const preset = /\b(?:var|const|let) LOOK_PRESETS\s*=\s*\{/;
     const kpis = /\$\{\[\s*["']chart["']\s*,\s*["']trade["']\s*\]\.includes\(tab\)\s*\?\s*""\s*:\s*`<div class="kpis jkpis">/;
     const chart = /if\s*\(tab\s*===\s*["']chart["']\)\s*jMountChart\(\);/;

@@ -5,8 +5,18 @@
   const en = root.lang === "en";
   const reactions = ["wink", "wave", "surprise"];
   const duration = { blink: 205, wink: 660, wave: 1080, surprise: 780 };
-  const neutralEyeHeight = .075;
-  const cameraHalfHeight = 1.77;
+  const neutralEyeHeight = .154;
+  const displayScale = 1.25;
+  // Rest-pose mesh bounds measured from Spaceik.glb in glTF axes, with feet at y = 0.
+  const partBounds = {
+    head: [[-.835, .9466512, -.4115922], [.835, 2.1337087, .716]],
+    torso: [[-.6100004, .165, -.472], [.6100001, 1.1849999, .5550002]],
+    armLeft: [[-.8340001, .47056, -.1127362], [-.327, 1.0500418, .774]],
+    armRight: [[.3269999, .47056, -.1127361], [.8340001, 1.0500418, .774]],
+    bootLeft: [[-.5580001, 0, -.139], [-.052, .304, .4810001]],
+    bootRight: [[.0519999, 0, -.139], [.5580001, .304, .4810001]],
+  };
+  const cameraHalfHeight = 1.81;
   const cameraTargetY = 1.37;
   let library;
 
@@ -28,11 +38,18 @@
     const robot = new T.Group();
     const head = new T.Group();
     const body = new T.Group();
-    // Fit a larger hood and a shorter body into the existing viewer.
-    head.scale.set(1.29, 1.30, 1.20);
-    head.position.y = 1.70;
-    body.scale.set(1.12, .66, 1);
+    robot.name = "HUSH";
+    head.name = "Head";
+    body.name = "Torso";
     robot.add(head, body);
+
+    function fitPart(part, [minimum, maximum]) {
+      const current = new T.Box3().setFromObject(part, true);
+      const target = new T.Box3(new T.Vector3(...minimum), new T.Vector3(...maximum));
+      part.scale.copy(target.getSize(new T.Vector3()).divide(current.getSize(new T.Vector3())));
+      part.position.copy(target.getCenter(new T.Vector3())
+        .sub(current.getCenter(new T.Vector3()).multiply(part.scale)));
+    }
 
     const sphere = new T.SphereGeometry(1, 24, 16);
     const material = (color, roughness, metalness = 0) =>
@@ -78,18 +95,29 @@
 
     let wavingArm;
     for (const side of [-1, 1]) {
-      const arm = groupAt(body, side * .43, 1.12, .015);
+      const suffix = side < 0 ? "Left" : "Right";
+      const armFit = groupAt(robot, 0, 0, 0);
+      armFit.name = "Arm" + suffix;
+      const arm = groupAt(armFit, 0, 0, 0);
+      arm.name = "Shoulder" + suffix;
       if (side === 1) wavingArm = arm;
-      arm.rotation.z = side * .3;
+      arm.rotation.set(-1.04, 0, side * .3);
       oval(arm, fabric, 0, -.14, 0, .16, .263, .17);
       oval(arm, seam, 0, -.29, .019, .145, .099, .148);
       oval(arm, rubber, 0, -.395, .037, .127, .13, .132);
       oval(arm, rubber, -side * .085, -.372, .109, .057, .078, .058);
+      for (const finger of [-1, 0, 1]) {
+        oval(arm, rubber, finger * .069, -.430, .108, .043, .066, .056);
+      }
+      fitPart(armFit, partBounds["arm" + suffix]);
 
-      oval(body, fabric, side * .214, .387, 0, .151, .244, .166);
-      oval(body, alloy, side * .214, .219, .013, .147, .075, .158);
-      oval(body, rubber, side * .225, .105, .078, .192, .105, .233);
-      oval(body, seam, side * .225, .154, .143, .169, .082, .173);
+      const boot = groupAt(robot, 0, 0, 0);
+      boot.name = "Boot" + suffix;
+      oval(boot, fabric, 0, .245, 0, .151, .133, .166);
+      oval(boot, alloy, 0, .219, .013, .147, .075, .158);
+      oval(boot, rubber, 0, .105, .078, .192, .105, .233);
+      oval(boot, seam, 0, .154, .143, .169, .082, .173);
+      fitPart(boot, partBounds["boot" + suffix]);
 
       line(body, alloy, .019, [[side * .23, 1.30, .285], [side * .205, 1.19, .322],
         [side * .225, 1.08, .355], [side * .208, .99, .348]]);
@@ -117,8 +145,10 @@
     oval(head, rubber, 0, -.075, .241, .559, .426, .334);
     oval(head, seam, 0, -.075, .301, .514, .385, .292);
     oval(head, glass, 0, -.074, .342, .478, .346, .274);
-    const leftEye = oval(head, eyes, -.163, -.038, .606, .046, .075, .019);
-    const rightEye = oval(head, eyes, .163, -.038, .606, .046, .075, .019);
+    const leftEye = oval(head, eyes, -.184, -.038, .602, .061, neutralEyeHeight, .026);
+    const rightEye = oval(head, eyes, .184, -.038, .602, .061, neutralEyeHeight, .026);
+    leftEye.name = "EyeLeft";
+    rightEye.name = "EyeRight";
     const smile = line(head, eyes, .013, [[-.082, -.172, .604], [-.043,-.195,.607],
       [0,-.203,.602], [.043,-.195,.607], [.082,-.172,.604]]);
     const mouthRing = new T.Mesh(new T.TorusGeometry(.026, .009, 8, 24), eyes);
@@ -127,6 +157,8 @@
     head.add(mouthRing);
     smile.visible = false;
     mouthRing.visible = false;
+    fitPart(head, partBounds.head);
+    fitPart(body, partBounds.torso);
 
     const hat = groupAt(head, 0, .557, .012);
     hat.rotation.z = -.19;
@@ -174,8 +206,10 @@
     const frames = material(0xb9cbd5, .37, .30);
     const shadesFrame = material(0x79778b, .40, .32);
     const darkLens = material(0x263654, .21, .22);
-    const glasses = groupAt(head, 0, 0, 0);
-    const shades = groupAt(head, 0, 0, 0);
+    const glasses = groupAt(head, 0, .015, .034);
+    const shades = groupAt(head, 0, .015, .034);
+    glasses.scale.set(1.10, 1.42, 1);
+    shades.scale.set(1.10, 1.42, 1);
     const lensRim = new T.TorusGeometry(1, .14, 8, 24);
     for (const side of [-1, 1]) {
       const frame = new T.Mesh(lensRim, frames);
@@ -195,7 +229,8 @@
     oval(glasses, frames, 0, -.016, .660, .062, .019, .017);
     oval(shades, shadesFrame, 0, -.012, .668, .067, .024, .022);
 
-    const pilot = groupAt(head, 0, 0, 0);
+    const pilot = groupAt(head, 0, .014, .029);
+    pilot.scale.y = 1.39;
     const pilotEdge = material(0x76c0d0, .38, .20);
     const pilotLens = material(0x2785a9, .18, .16);
     pilotLens.transparent = true;
@@ -267,6 +302,7 @@
     scene.add(key, rim);
     const camera = new T.OrthographicCamera(-1, 1, cameraHalfHeight, -cameraHalfHeight, .1, 20);
     const model = buildRobot(T);
+    model.robot.scale.setScalar(displayScale);
     scene.add(model.robot);
     const shadow = new T.Mesh(new T.CircleGeometry(1, 32),
       new T.MeshBasicMaterial({ color: 0x03050a, transparent: true, opacity: .31, depthWrite: false }));
@@ -306,7 +342,9 @@
       model.mouthRing.visible = surprise > .22;
       model.head.rotation.z = still ? 0 : -.11 * wink + .08 * wave;
       model.head.rotation.x = still ? 0 : -.10 * surprise;
-      model.wavingArm.rotation.z = .3 + (still ? 0 : wave * (1.42 + Math.sin(progress * Math.PI * 7) * .32));
+      const waveBeat = still ? 0 : wave * Math.sin(progress * Math.PI * 7);
+      model.wavingArm.rotation.x = -1.04 - (still ? 0 : 1.05 * wave + .25 * waveBeat);
+      model.wavingArm.rotation.z = .3 + (still ? 0 : .27 * wave + .20 * waveBeat);
       model.robot.rotation.y = still ? yaw : yaw * (1 - .9 * Math.max(wink, wave, surprise));
       if (!active) reaction = "";
       camera.position.set(0, cameraTargetY + 5.3 * Math.sin(pitch), 5.3 * Math.cos(pitch));

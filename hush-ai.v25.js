@@ -114,6 +114,52 @@
   };
   const labels={day:t("Сегодня","Today"),week:t("Отчёт за неделю","Weekly report"),stats:t("Моя статистика","My stats"),mistakes:t("Эмоции и ошибки","Emotions and mistakes")};
   let host,dialog,log,input,options,launcher,profile,session,read,permit=false,epoch=0,mode="real",voice,recording;
+  let welcome, welcomeTimer, welcomed = false, welcomeWavePending = false, intro;
+  const nameLimit = 40;
+  const cleanName = value => String(value ?? "").replace(/\s+/g," ").trim().slice(0,nameLimit);
+  const preferredName = () => cleanName($("#ha-name")?.value);
+  function greeting(hour = new Date().getHours()) {
+    const salutation = hour < 5 || hour >= 23 ? t("Доброй ночи","Hello")
+      : hour < 12 ? t("Доброе утро","Good morning")
+      : hour < 18 ? t("Добрый день","Good afternoon") : t("Добрый вечер","Good evening");
+    const name=preferredName();
+    return salutation+(name ? ", "+name : "")+"!";
+  }
+
+  function speakLocal(text) {
+    if(!voice || !window.SpeechSynthesisUtterance)return;
+    try{
+      const message=new SpeechSynthesisUtterance(text);
+      message.voice=voice;message.lang=voice.lang;
+      speechSynthesis.cancel();speechSynthesis.speak(message);
+    }catch{}
+  }
+
+  function closeWelcome() {
+    clearTimeout(welcomeTimer);
+    welcome.hidden=true;
+  }
+
+  function maybeWelcome() {
+    if(welcomed || !profile || profile === "hush-ui-v1-guest" || session || document.hidden ||
+      document.body.classList.contains("gated") || $("#gate:not([hidden])") ||
+      host.classList.contains("ha-hidden"))return;
+    welcomed=true;
+    welcomeWavePending=true;
+    const message=greeting();
+    welcome.hidden=false;
+    welcome.querySelector("[role=status]").textContent=message;
+    react("hello");
+    if($("#ha-greet-voice").checked)speakLocal(message);
+    welcomeTimer=setTimeout(closeWelcome,9000);
+    document.dispatchEvent(new Event("hush:welcome"));
+  }
+
+  function takeWelcomeWave() {
+    if(!welcomeWavePending || document.body.classList.contains("gated") || document.hidden)return false;
+    welcomeWavePending=false;
+    return true;
+  }
   const face='<span class="ha-face" aria-hidden="true"><img src="hush.webp" alt=""><i></i><i></i></span>';
   function button(title,fn,parent){
     const b=document.createElement("button"); b.type="button";b.textContent=title;b.onclick=fn;parent.append(b);return b;
@@ -131,10 +177,7 @@
   function say(text,mood="happy"){
     react(mood);
 
-    if(voice && options.querySelector("#ha-speak").checked){
-      const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;
-      speechSynthesis.cancel();speechSynthesis.speak(u);
-    }
+    if($("#ha-speak").checked)speakLocal(text);
     return line(text);
   }
   function nav(msg,key,selector,prepare){
@@ -226,7 +269,7 @@
   function conversationalIntent(q){
     const x=normalized(q);
     if(/^(спасибо|благодарю|понял[аи]?|ок(?:ей)?|thanks|thank you|got it)[.! ]*$/.test(x))return "thanks";
-    if(/^(привет|здравствуй(?:те)?|добрый (?:день|вечер)|как дела|hello|hi)[!.? ]*$/.test(x))return "hello";
+    if(/^(привет|здравствуй(?:те)?|доброе утро|добрый (?:день|вечер)|доброй ночи|как дела|hello|hi|good (?:morning|afternoon|evening))[!.? ]*$/.test(x))return "hello";
     if(/(?:купить|продать|лонг|шорт|buy|sell).{0,35}(?:сейчас|сегодня|биткоин|btc|eth|now|today)|(?:сигнал|точка входа|прогноз цены|куда пойдет|price prediction|trading signal)/i.test(x))return "signals";
     if(/(?:что (?:скажешь|думаешь)|какие мысли).{0,35}(?:моей торговле|моих сделках)|торгов.{0,15}стил|стил.{0,15}торгов|как я торг|как тебе.{0,35}(?:сделк|торгов|стратег)|оцени.{0,35}(?:торгов|сделк|стратег|результат)|trading style|how (?:am i|do i) trad|review my trad|rate my trad/i.test(x))return "style";
     if(/(?:как|что|почему|зачем|how|what|why).{0,40}(?:дисциплин|тильт|эмоци|отыгр|disciplin|tilt|emotion|revenge trad)/i.test(x))return "psychology";
@@ -445,7 +488,16 @@
     if(/^(?:(?:покажи|открой|где|open|show|where is) )?(?:(?:мой )?план(?:ы| недели| на неделю)?|повседневный дневник|weekly planner|planner)[.!?]?$/.test(x)){
       return nav(say(t("В «Планах» можно расписать неделю, поставить напоминания и задать цель по прибыли.","Use Plans to schedule your week, set reminders and choose a profit target.")),"life");
     }
-    if(kind==="hello")return say(greetings[$("#ha-tone").value]||greetings.standard);
+    if(/^(?:как меня зовут|какое у меня имя|what(?: is|'s) my name)[.!? ]*$/.test(x)) {
+      const name=preferredName();
+      return say(name ? t("Я обращаюсь к вам так: ","I call you ")+name+"."
+        : t("Укажите имя в настройках HUSH, в поле «Как к вам обращаться».",
+            "Enter a name in HUSH settings under ‘What should I call you?’"));
+    }
+    if(kind==="hello") {
+      const reply=greetings[$("#ha-tone").value]||greetings.standard;
+      return say(preferredName() ? greeting()+" "+reply.replace(/^[^.!?]+[.!?]\s*/,"") : reply,"hello");
+    }
     if(kind==="thanks"&&!modelReady)return say(t("Всегда рад помочь. Если захотите разобрать торговлю подробнее, я здесь.","Happy to help. I'm here if you'd like to review your trading."));
     if(kind==="signals")return say(t("Я не финансовый советник и не даю персональных сигналов. Могу помочь разобрать ваши записи и объяснить показатели.","I'm not a financial advisor and don't provide personal trade signals. I can review your journal and explain metrics."),"quiet");
     if(kind==="style"){if(/демо|demo/.test(x))mode="demo";if(/обычн|реальн|regular/.test(x))mode="real";return journalDiscussion(/недел|week/.test(x)?7:/сегодня|today/.test(x)?1:0,"style");}
@@ -499,11 +551,16 @@
     if(modelPending){releaseModel();$(".ha-model").disabled=false;$(".ha-cloud").disabled=false;modelState().textContent=t("Выберите режим нового диалога.","Choose a chat mode.")}
     stop();log.replaceChildren();input.value="";permit=false;mode="real";
     options.querySelector("#ha-permit").checked=false;options.querySelector("#ha-auto").checked=false;
-    line(t("Я HUSH. Спросите о TradeHush или начните разговор на свою тему.","I’m HUSH. Ask about TradeHush or start a conversation on a topic of your choice."));
+    intro=line("");
+    syncIntro();
+  }
+  function syncIntro() {
+    if(intro?.isConnected)intro.textContent=greeting()+" "+t("Я HUSH. Чем могу помочь?","I’m HUSH. How can I help?");
   }
   function open(){
     if(!host || document.body.classList.contains("gated") || $(".modal,.lightbox"))return;
     if(dialog.open)return close();
+    closeWelcome();syncIntro();
     dialog.showModal();options.hidden=true;launcher.setAttribute("aria-expanded","true");
     log.scrollTop=log.scrollHeight;react("hello");
     if(matchMedia("(pointer:fine)").matches)input.focus();
@@ -531,13 +588,15 @@
     options.querySelector("#ha-speak").checked=false;
     open.next=Number(prefs.next)||0;save();
   }
+  function refreshVoice() {
+    const lang=en?"en":"ru";
+    voice=window.speechSynthesis?.getVoices().find(v=>v.localService && v.lang.toLowerCase().startsWith(lang));
+    $("#ha-speak").parentElement.hidden=!voice;
+    $("#ha-greet-voice").disabled=!voice;
+    welcome.querySelector(".ha-welcome-play").hidden=!voice;
+  }
   async function audio(){
-    const synth=window.speechSynthesis,lang=en?"en":"ru";
-    function refresh(){
-      voice=synth?.getVoices().find(v=>v.localService && v.lang.toLowerCase().startsWith(lang));
-      options.querySelector("#ha-speak").parentElement.hidden=!voice;
-    }
-    refresh();synth?.addEventListener("voiceschanged",refresh);
+    refreshVoice();
     const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!Rec?.available || !("processLocally" in Rec.prototype))return;
     const cfg={langs:[en?"en-US":"ru-RU"],processLocally:true};
@@ -597,10 +656,22 @@
     host=document.createElement("div");host.id="ha";
     host.innerHTML=`
       <button type="button" class="ha-launch" aria-label="${t("Открыть HUSH","Open HUSH")}" aria-controls="ha-chat" aria-expanded="false" title="HUSH · Alt+H">${face}<b>HUSH</b></button>
+      <aside class="ha-welcome" hidden aria-label="HUSH">
+        <p role="status"></p>
+        <div class="ha-welcome-actions">
+          <button type="button" class="ha-welcome-play" hidden>${t("Озвучить","Play")}</button>
+          <button type="button" class="ha-welcome-name">${t("Имя","Name")}</button>
+          <button type="button" class="ha-welcome-close" aria-label="${t("Закрыть приветствие","Dismiss greeting")}">×</button>
+        </div>
+      </aside>
       <dialog id="ha-chat" aria-labelledby="ha-title">
        <div class="ha-head">${face}<div><strong id="ha-title">HUSH</strong><small>${t("Помощник на устройстве","On-device assistant")}</small></div>
         <button type="button" class="ha-gear" aria-label="${t("Настройки","Settings")}" autofocus><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h5m5 0h6M4 12h10m5 0h1M4 18h2m5 0h9"/><circle cx="11.5" cy="6" r="2.3"/><circle cx="16.5" cy="12" r="2.3"/><circle cx="8.5" cy="18" r="2.3"/></svg></button><button type="button" class="ha-close" aria-label="${t("Закрыть","Close")}">×</button></div>
        <section class="ha-options" hidden>
+        <label class="ha-name">${t("Как к вам обращаться","What should I call you?")}
+          <input id="ha-name" type="text" data-pref maxlength="${nameLimit}" autocomplete="off" placeholder="${t("Например, Алексей","For example, Alex")}">
+        </label>
+        <label><input id="ha-greet-voice" type="checkbox" data-pref>${t("Озвучивать приветствие при входе","Speak the greeting on entry")}</label>
         <button type="button" class="ha-cloud">${t("Включить облачный чат","Enable cloud chat")}</button>
         <small>${t("В облачном режиме сообщения передаются в Groq для ответа. Статистика журнала не отправляется.","In cloud mode, chat messages go to Groq for replies. Journal statistics stay on the device.")}</small>
         <button type="button" class="ha-model">${t("Включить диалог с Qwen","Enable Qwen chat")}</button>
@@ -626,6 +697,20 @@
       </dialog>`;
     document.body.append(host);
     launcher=$(".ha-launch");dialog=$("#ha-chat");options=$(".ha-options");input=$(".ha-input");log=$(".ha-log");
+    welcome=$(".ha-welcome");
+    refreshVoice();
+    window.speechSynthesis?.addEventListener("voiceschanged",refreshVoice);
+    document.addEventListener("visibilitychange",maybeWelcome);
+    $(".ha-welcome-play").onclick=()=>speakLocal(welcome.querySelector("[role=status]").textContent);
+    $(".ha-welcome-close").onclick=closeWelcome;
+    $(".ha-welcome-name").onclick=()=>{
+      open();
+      if(dialog.open){
+        options.hidden=false;
+        $("#ha-name").focus();
+      }
+    };
+    $("#ha-name").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}};
     launcher.onclick=open;$(".ha-close").onclick=close;$(".ha-gear").onclick=()=>options.hidden=!options.hidden;
     $(".ha-model").onclick=()=>enableModel();
     $(".ha-cloud").onclick=()=>enableModel("","cloud");
@@ -635,6 +720,8 @@
       if(e.target.id==="ha-permit"){permit=e.target.checked;if(permit)log.querySelectorAll(".ha-consent").forEach(el=>el.remove());if(!permit){reset();$("#ha-auto").checked=false}else if($("#ha-auto").checked){report("week");open.next=Date.now()+604800000}}
       if(e.target.id==="ha-auto" && e.target.checked){options.hidden=true;report("week")}
       if(e.target.id==="ha-speak"&&!e.target.checked)stop();
+      if(e.target.id==="ha-greet-voice"&&e.target.checked)speakLocal(greeting());
+      if(e.target.id==="ha-name"){e.target.value=preferredName();syncIntro();}
       save();
     };
     dialog.addEventListener("change",e=>e.stopPropagation());
@@ -648,7 +735,10 @@
       button(q,()=>send(q),$(".ha-prompts"));
     document.addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyH"&&!e.repeat){e.preventDefault();open()}});
     const gate=$("#gate");
-    if(gate)new MutationObserver(()=>{if(!gate.hidden){close();reset()}}).observe(gate,{attributes:true,attributeFilter:["hidden"]});
+    if(gate)new MutationObserver(()=>{
+      if(gate.hidden)maybeWelcome();
+      else {closeWelcome();welcomed=false;welcomeWavePending=false;close();reset();}
+    }).observe(gate,{attributes:true,attributeFilter:["hidden"]});
     $(".ha-audio").onclick=async e=>{
       const btn=e.currentTarget;btn.disabled=true;
       try{await audio()}catch{}
@@ -656,15 +746,17 @@
     };
     vision().catch(()=>{});
   }
-  window.HushChat={open,mount(user,viewing,reader){
+  window.HushChat={open,takeWelcomeWave,mount(user,viewing,reader){
     if(!host)init();
     const key="hush-ui-v1-"+(user||"guest");
     if(profile!==key || session!==viewing){
-      close();releaseModel();profile=key;session=viewing;reset();load();
+      if(profile!==key){closeWelcome();welcomed=false;welcomeWavePending=false;}
+      close();releaseModel();profile=key;session=viewing;reset();load();syncIntro();
       $(".ha-model").disabled=false;$(".ha-cloud").disabled=false;
       modelState().textContent=t("Выберите облачный или локальный чат.","Choose cloud or local chat.");
     }
     read=reader;
+    maybeWelcome();
     const menu=$(".nav-menu .menu");
     if(menu && !menu.querySelector(".ha-menu"))button(t("Помощник HUSH","HUSH assistant"),()=>{
       menu.hidden=true;menu.parentElement.querySelector("[aria-expanded]")?.setAttribute("aria-expanded","false");open();

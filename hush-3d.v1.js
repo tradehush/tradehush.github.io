@@ -462,10 +462,17 @@
     appearance.observe(root, { attributes: true, attributeFilter:
       ["style", "data-hush-look", "data-winter", "data-winter-outfit", "data-th-motion"] });
     if (assistant) appearance.observe(assistant, { attributes: true, attributeFilter: ["class"] });
+    function welcomeWave() {
+      if (visible && window.HushChat?.takeWelcomeWave() && !quiet()) react("wave");
+    }
+    document.addEventListener("hush:welcome", welcomeWave, options);
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       scheduleBlink();
-      if (visible) requestDraw();
+      if (visible) {
+        requestDraw();
+        welcomeWave();
+      }
     });
     const removal = new MutationObserver(() => {
       if (!buddy.isConnected) dispose();

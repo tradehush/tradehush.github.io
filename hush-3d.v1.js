@@ -5,9 +5,7 @@
   const en = root.lang === "en";
   const reactions = ["wink", "wave", "surprise"];
   const duration = { blink: 205, wink: 660, wave: 1080, surprise: 780 };
-  const neutralEyeHeight = .126;
-  const restingArmAngle = .21;
-  const restingArmPitch = -.63;
+  const neutralEyeHeight = .075;
   const cameraHalfHeight = 1.77;
   const cameraTargetY = 1.37;
   let library;
@@ -30,13 +28,13 @@
     const robot = new T.Group();
     const head = new T.Group();
     const body = new T.Group();
-    // The hood takes up three fifths of the height, and the arms nearly match its width.
-    head.scale.set(1.47, 1.19, 1.20);
-    head.position.y = 1.74;
-    body.scale.set(1.38, .73, 1);
+    // Fit a larger hood and a shorter body into the existing viewer.
+    head.scale.set(1.29, 1.30, 1.20);
+    head.position.y = 1.70;
+    body.scale.set(1.12, .66, 1);
     robot.add(head, body);
 
-    const sphere = new T.SphereGeometry(1, 32, 20);
+    const sphere = new T.SphereGeometry(1, 24, 16);
     const material = (color, roughness, metalness = 0) =>
       new T.MeshStandardMaterial({ color, roughness, metalness });
     const fabric = material(0x252a34, .86);
@@ -72,7 +70,7 @@
       return group;
     }
 
-    oval(body, fabric, 0, .88, .025, .49, .56, .39);
+    oval(body, fabric, 0, .91, 0, .51, .51, .36);
     oval(body, rubber, 0, 1.33, 0, .43, .15, .34);
     oval(body, seam, 0, .76, .282, .29, .15, .084);
     oval(body, fabric, 0, .77, .31, .267, .12, .067);
@@ -80,21 +78,18 @@
 
     let wavingArm;
     for (const side of [-1, 1]) {
-      const arm = groupAt(body, side * .56, 1.21, .075);
+      const arm = groupAt(body, side * .43, 1.12, .015);
       if (side === 1) wavingArm = arm;
-      arm.rotation.set(restingArmPitch, 0, side * restingArmAngle);
-      oval(arm, fabric, 0, -.14, 0, .17, .247, .18);
-      oval(arm, seam, 0, -.265, .025, .155, .088, .157);
-      oval(arm, rubber, 0, -.362, .047, .151, .126, .143);
-      for (const finger of [-1, 0, 1]) {
-        oval(arm, rubber, finger * .075, -.411, .117, .045, .063, .056);
-      }
-      oval(arm, rubber, -side * .092, -.335, .118, .061, .073, .058);
+      arm.rotation.z = side * .3;
+      oval(arm, fabric, 0, -.14, 0, .16, .263, .17);
+      oval(arm, seam, 0, -.29, .019, .145, .099, .148);
+      oval(arm, rubber, 0, -.395, .037, .127, .13, .132);
+      oval(arm, rubber, -side * .085, -.372, .109, .057, .078, .058);
 
       oval(body, fabric, side * .214, .387, 0, .151, .244, .166);
-      oval(body, seam, side * .214, .203, .013, .147, .063, .158);
-      oval(body, rubber, side * .225, .099, .078, .190, .099, .249);
-      oval(body, seam, side * .225, .128, .148, .169, .085, .185);
+      oval(body, alloy, side * .214, .219, .013, .147, .075, .158);
+      oval(body, rubber, side * .225, .105, .078, .192, .105, .233);
+      oval(body, seam, side * .225, .154, .143, .169, .082, .173);
 
       line(body, alloy, .019, [[side * .23, 1.30, .285], [side * .205, 1.19, .322],
         [side * .225, 1.08, .355], [side * .208, .99, .348]]);
@@ -114,28 +109,26 @@
     const points = hoodGeometry.attributes.position;
     for (let i = 0; i < points.count; i++) {
       const y = points.getY(i);
-      if (y > 0) points.setXYZ(i, points.getX(i) * (1 - .09 * y), y + .09 * y ** 4,
+      if (y > 0) points.setXYZ(i, points.getX(i) * (1 - .16 * y), y + .14 * y ** 4,
         points.getZ(i) - .13 * y ** 2);
     }
     hoodGeometry.computeVertexNormals();
     hood.geometry = hoodGeometry;
-    oval(head, rubber, 0, -.056, .253, .596, .456, .354);
-    oval(head, seam, 0, -.056, .311, .559, .423, .307);
-    oval(head, glass, 0, -.055, .351, .528, .392, .296);
-    const eyeX = .187;
-    const eyeY = -.025;
-    const leftEye = oval(head, eyes, -eyeX, eyeY, .630, .055, neutralEyeHeight, .020);
-    const rightEye = oval(head, eyes, eyeX, eyeY, .630, .055, neutralEyeHeight, .020);
-    const smile = line(head, eyes, .012, [[-.092,-.198,.626], [-.046,-.216,.625],
-      [0,-.222,.625], [.046,-.216,.625], [.092,-.198,.626]]);
+    oval(head, rubber, 0, -.075, .241, .559, .426, .334);
+    oval(head, seam, 0, -.075, .301, .514, .385, .292);
+    oval(head, glass, 0, -.074, .342, .478, .346, .274);
+    const leftEye = oval(head, eyes, -.163, -.038, .606, .046, .075, .019);
+    const rightEye = oval(head, eyes, .163, -.038, .606, .046, .075, .019);
+    const smile = line(head, eyes, .013, [[-.082, -.172, .604], [-.043,-.195,.607],
+      [0,-.203,.602], [.043,-.195,.607], [.082,-.172,.604]]);
     const mouthRing = new T.Mesh(new T.TorusGeometry(.026, .009, 8, 24), eyes);
-    mouthRing.position.set(0, -.202, .633);
+    mouthRing.position.set(0, -.191, .609);
     mouthRing.scale.y = 1.13;
     head.add(mouthRing);
-    smile.visible = true;
+    smile.visible = false;
     mouthRing.visible = false;
 
-    const hat = groupAt(head, 0, .535, -.034);
+    const hat = groupAt(head, 0, .555, -.034);
     hat.rotation.z = -.24;
     oval(hat, wool, 0, 0, 0, .49, .086, .358);
     oval(hat, red, 0, .143, 0, .391, .157, .293);
@@ -166,21 +159,21 @@
     const ring = new T.TorusGeometry(1, .1, 8, 24);
     for (const side of [-1, 1]) {
       const frame = new T.Mesh(ring, alloy);
-      frame.position.set(side * eyeX, eyeY, .655);
-      frame.scale.set(.155, .144, .141);
+      frame.position.set(side * .163, -.036, .629);
+      frame.scale.set(.133, .102, .138);
       frame.rotation.y = side * .17;
       glasses.add(frame);
-      oval(shades, alloy, side * eyeX, eyeY, .639, .164, .138, .033);
-      oval(shades, darkLens, side * eyeX, eyeY, .665, .146, .115, .020);
+      oval(shades, alloy, side * .159, -.036, .616, .144, .093, .032);
+      oval(shades, darkLens, side * .159, -.036, .641, .126, .072, .018);
       for (const frames of [glasses, shades]) {
-        line(frames, alloy, .016, [[side * .333, eyeY, .646],
-          [side * .442, -.031, .543], [side * .531, -.054, .403]]);
+        line(frames, alloy, .016, [[side * .285, -.038, .620],
+          [side * .398, -.039, .523], [side * .477, -.064, .397]]);
       }
     }
-    for (const frames of [glasses, shades]) oval(frames, alloy, 0, -.009, .663, .07, .018, .013);
+    for (const frames of [glasses, shades]) oval(frames, alloy, 0, -.019, .646, .07, .018, .013);
     const pilot = groupAt(head, 0, 0, 0);
-    oval(pilot, alloy, 0, .076, .625, .390, .062, .070);
-    oval(pilot, glass, 0, .084, .664, .359, .041, .038);
+    oval(pilot, alloy, 0, .065, .59, .346, .046, .076);
+    oval(pilot, glass, 0, .078, .634, .322, .026, .035);
     return { robot, head, wavingArm, eyes, leftEye, rightEye, smile, mouthRing, signal,
       outfits: { glasses, shades, pilot, scarf: casualScarf },
       winter: { hat, antlers, scarf: winterScarf } };
@@ -271,14 +264,11 @@
       const surprise = reaction === "surprise" ? expression : 0;
       model.leftEye.scale.y = neutralEyeHeight * (1 - .93 * (wink + blink) - .30 * wave + .35 * surprise);
       model.rightEye.scale.y = neutralEyeHeight * (1 - .93 * blink - .30 * wave + .35 * surprise);
-      model.smile.visible = surprise < .22;
-      model.smile.scale.x = 1 + .19 * wave + .08 * wink;
+      model.smile.visible = wink + wave > .22;
       model.mouthRing.visible = surprise > .22;
       model.head.rotation.z = still ? 0 : -.11 * wink + .08 * wave;
       model.head.rotation.x = still ? 0 : -.10 * surprise;
-      const waveBeat = still ? 0 : wave * Math.sin(progress * Math.PI * 7);
-      model.wavingArm.rotation.x = restingArmPitch - (still ? 0 : 1.55 * wave + .35 * waveBeat);
-      model.wavingArm.rotation.z = restingArmAngle + (still ? 0 : .29 * wave + .18 * waveBeat);
+      model.wavingArm.rotation.z = .3 + (still ? 0 : wave * (1.42 + Math.sin(progress * Math.PI * 7) * .32));
       model.robot.rotation.y = still ? yaw : yaw * (1 - .9 * Math.max(wink, wave, surprise));
       if (!active) reaction = "";
       camera.position.set(0, cameraTargetY + 5.3 * Math.sin(pitch), 5.3 * Math.cos(pitch));

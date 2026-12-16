@@ -3,6 +3,10 @@
   const en = document.documentElement.lang === "en";
   const label = (ru, english) => en ? english : ru;
   const asset = name => new URL("tour/" + name, script);
+  const titles = {
+    interface: label("Знакомство с TradeHush", "Welcome to TradeHush"),
+    winter: label("Новогоднее обновление", "Winter update"),
+  };
   let current, inFlight, checkedUser, observer;
   let dialog, video, play, status;
 
@@ -13,13 +17,13 @@
     dialog.setAttribute("aria-labelledby", "hush-tour-title");
     dialog.innerHTML = `
       <header class="hush-tour-head">
-        <h2 id="hush-tour-title">${label("Знакомство с TradeHush", "Welcome to TradeHush")}</h2>
+        <h2 id="hush-tour-title"></h2>
         <button type="button" class="hush-tour-skip">${label("Пропустить", "Skip")}</button>
       </header>
-      <video playsinline controls preload="none" aria-label="${label("Видеообзор TradeHush", "TradeHush video tour")}"></video>
+      <video playsinline controls preload="none"></video>
       <footer class="hush-tour-actions">
         <button type="button" class="hush-tour-play" autofocus>${label("Смотреть со звуком", "Play with sound")}</button>
-        <button type="button" class="hush-tour-done" hidden>${label("Начать работу", "Get started")}</button>
+        <button type="button" class="hush-tour-done" hidden></button>
         <span class="hush-tour-status" role="status"></span>
       </footer>`;
     document.body.append(dialog);
@@ -28,17 +32,8 @@
     status = dialog.querySelector(".hush-tour-status");
     const done = dialog.querySelector(".hush-tour-done");
 
-    video.poster = asset("poster.v2.jpg");
-    for (const [language, name] of [["ru", "Русские"], ["en", "English"]]) {
-      const track = document.createElement("track");
-      track.kind = "captions";
-      track.srclang = language;
-      track.label = name;
-      track.src = asset(language + ".v2.vtt");
-      track.default = language === (en ? "en" : "ru");
-      video.append(track);
-    }
     function playbackError() {
+      if (!dialog.open) return;
       status.textContent = label("Не удалось загрузить видео. Попробуйте ещё раз.", "Video failed to load. Please try again.");
       play.hidden = false;
     }
@@ -54,6 +49,7 @@
       done.focus();
     });
     dialog.addEventListener("close", () => {
+      if (dialog.open) return;
       video.pause();
       video.removeAttribute("src");
       video.load();
@@ -65,10 +61,29 @@
     done.onclick = () => dialog.close();
   }
 
-  function show() {
+  function show(kind = "interface") {
     prepareDialog();
     if (dialog.open) return;
-    video.src = asset("intro.v2.mp4");
+    const title = titles[kind];
+    const done = dialog.querySelector(".hush-tour-done");
+    dialog.querySelector("#hush-tour-title").textContent = title;
+    done.textContent = kind === "winter" ? label("Закрыть", "Close") : label("Начать работу", "Get started");
+    done.hidden = true;
+    play.hidden = false;
+    status.textContent = "";
+    video.setAttribute("aria-label", title);
+    video.poster = asset(kind + ".poster.v3.jpg");
+    video.replaceChildren();
+    for (const [language, name] of [["ru", "Русские"], ["en", "English"]]) {
+      const track = document.createElement("track");
+      track.kind = "captions";
+      track.srclang = language;
+      track.label = name;
+      track.src = asset(kind + "." + language + ".v3.vtt");
+      track.default = language === (en ? "en" : "ru");
+      video.append(track);
+    }
+    video.src = asset(kind + ".v3.mp4");
     dialog.showModal();
   }
 
@@ -116,7 +131,7 @@
       menu.hidden = true;
       menu.parentElement.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", "false");
     }
-    show();
+    show(entry.dataset.hushTour === "winter" ? "winter" : "interface");
   });
 
   window.TradeHushIntro = { connect };

@@ -683,7 +683,7 @@
     </svg>`;
   }
 
-  // Lightweight mascot portrait with animated eyes.
+  // The portrait provides a fallback while the interactive model loads.
   function mountHush(head) {
     const row = head.querySelector(".jkpis");
     if (!row || head.querySelector(".pause-banner,.th-hush") || !head.querySelector(".head-top button")) return;
@@ -699,17 +699,15 @@
     const portrait = new Image();
     portrait.alt = "";
     portrait.onload = () => buddy.classList.add("ready");
-    portrait.onerror = () => buddy.remove();
-    const smile = document.createElement("span");
-    smile.className = "th-hush-smile";
-    smile.setAttribute("aria-hidden", "true");
-    buddy.append(portrait, smile, document.createElement("i"), document.createElement("i"));
+    portrait.onerror = () => { if (!buddy.classList.contains("is-3d")) buddy.remove(); };
+    buddy.append(portrait,document.createElement("i"),document.createElement("i"));
     row.append(buddy);
-    portrait.src = "hush-home.v1.webp";
+    portrait.src = "hush.webp";
+    window.TradeHushMascot?.attach(buddy, window.HushChat ? () => window.HushChat.open() : null);
     const quiet = reduceMotion;
     let pending = 0;
     head.addEventListener("pointermove", e => {
-      if (e.pointerType !== "mouse" || quiet() || pending) return;
+      if (buddy.classList.contains("is-3d") || e.pointerType !== "mouse" || quiet() || pending) return;
       pending = requestAnimationFrame(() => {
         pending = 0;
         if (!buddy.isConnected) return;

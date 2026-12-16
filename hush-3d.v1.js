@@ -22,8 +22,12 @@
   function buildRobot(T) {
     const robot = new T.Group();
     const head = new T.Group();
-    head.position.y = 1.86;
-    robot.add(head);
+    const body = new T.Group();
+    // Fit a larger hood and a shorter body into the existing viewer.
+    head.scale.set(1.29, 1.30, 1.20);
+    head.position.y = 1.70;
+    body.scale.set(1.12, .66, 1);
+    robot.add(head, body);
 
     const sphere = new T.SphereGeometry(1, 24, 16);
     const material = (color, roughness, metalness = 0) =>
@@ -61,26 +65,26 @@
       return group;
     }
 
-    oval(robot, fabric, 0, .91, 0, .51, .51, .36);
-    oval(robot, rubber, 0, 1.33, 0, .43, .15, .34);
-    oval(robot, seam, 0, .76, .282, .29, .15, .084);
-    oval(robot, fabric, 0, .77, .31, .267, .12, .067);
-    oval(robot, rubber, 0, .512, 0, .37, .1, .27);
+    oval(body, fabric, 0, .91, 0, .51, .51, .36);
+    oval(body, rubber, 0, 1.33, 0, .43, .15, .34);
+    oval(body, seam, 0, .76, .282, .29, .15, .084);
+    oval(body, fabric, 0, .77, .31, .267, .12, .067);
+    oval(body, rubber, 0, .512, 0, .37, .1, .27);
 
     for (const side of [-1, 1]) {
-      const arm = groupAt(robot, side * .43, 1.12, .015);
+      const arm = groupAt(body, side * .43, 1.12, .015);
       arm.rotation.z = side * .3;
       oval(arm, fabric, 0, -.14, 0, .16, .263, .17);
       oval(arm, seam, 0, -.29, .019, .145, .099, .148);
       oval(arm, rubber, 0, -.395, .037, .127, .13, .132);
       oval(arm, rubber, -side * .085, -.372, .109, .057, .078, .058);
 
-      oval(robot, fabric, side * .214, .387, 0, .151, .244, .166);
-      oval(robot, alloy, side * .214, .219, .013, .147, .075, .158);
-      oval(robot, rubber, side * .225, .105, .078, .192, .105, .233);
-      oval(robot, seam, side * .225, .154, .143, .169, .082, .173);
+      oval(body, fabric, side * .214, .387, 0, .151, .244, .166);
+      oval(body, alloy, side * .214, .219, .013, .147, .075, .158);
+      oval(body, rubber, side * .225, .105, .078, .192, .105, .233);
+      oval(body, seam, side * .225, .154, .143, .169, .082, .173);
 
-      line(robot, alloy, .019, [[side * .23, 1.30, .285], [side * .205, 1.19, .322],
+      line(body, alloy, .019, [[side * .23, 1.30, .285], [side * .205, 1.19, .322],
         [side * .225, 1.08, .355], [side * .208, .99, .348]]);
       const ear = oval(head, rubber, side * .632, -.045, 0, .12, .262, .219);
       ear.rotation.z = side * .1;
@@ -88,10 +92,10 @@
       oval(head, seam, side * .754, -.045, .007, .025, .131, .11);
     }
     for (const [x, height] of [[-.065,.062],[0,.105],[.065,.079]]) {
-      oval(robot, signal, x, 1.064, .353, .011, height / 2, .013);
+      oval(body, signal, x, 1.064, .353, .011, height / 2, .013);
     }
-    oval(robot, rubber, 0, .925, -.323, .264, .26, .084);
-    for (const y of [.86, .925, .99]) oval(robot, seam, 0, y, -.402, .132, .012, .012);
+    oval(body, rubber, 0, .925, -.323, .264, .26, .084);
+    for (const y of [.86, .925, .99]) oval(body, seam, 0, y, -.402, .132, .012, .012);
 
     const hood = oval(head, fabric, 0, .037, -.047, .672, .615, .514);
     const hoodGeometry = sphere.clone();
@@ -127,7 +131,7 @@
     }
 
     const scarf = (mat) => {
-      const piece = groupAt(robot, 0, 0, 0);
+      const piece = groupAt(body, 0, 0, 0);
       oval(piece, mat, 0, 1.326, .035, .465, .097, .365);
       oval(piece, mat, .207, 1.31, .354, .115, .09, .088);
       oval(piece, mat, .256, 1.155, .356, .077, .201, .038).rotation.z = .29;

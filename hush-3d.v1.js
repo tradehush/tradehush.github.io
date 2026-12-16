@@ -46,7 +46,7 @@
     const signal = material(0xffcf68, .47);
     const red = material(0xa93335, .85);
     const wool = material(0xfaf0df, 1);
-    const antler = material(0xb78a60, .83);
+    const antler = material(0xc99458, .77);
 
     function oval(group, mat, x, y, z, sx, sy, sz) {
       const mesh = new T.Mesh(sphere, mat);
@@ -128,52 +128,90 @@
     smile.visible = false;
     mouthRing.visible = false;
 
-    const hat = groupAt(head, 0, .555, -.034);
-    hat.rotation.z = -.24;
-    oval(hat, wool, 0, 0, 0, .49, .086, .358);
-    oval(hat, red, 0, .143, 0, .391, .157, .293);
-    oval(hat, red, .115, .268, -.033, .264, .109, .216);
-    oval(hat, wool, .358, .305, -.036, .107, .107, .107);
+    const hat = groupAt(head, 0, .557, .012);
+    hat.rotation.z = -.19;
+    oval(hat, wool, .016, 0, 0, .48, .083, .385);
+    oval(hat, red, .025, .134, -.017, .405, .159, .31);
+    oval(hat, red, .166, .249, -.066, .260, .112, .227).rotation.z = -.24;
+    oval(hat, red, .351, .219, -.083, .145, .084, .128).rotation.z = -.49;
+    oval(hat, wool, .451, .155, -.055, .106, .106, .106);
 
     const antlers = groupAt(head, 0, 0, 0);
     for (const side of [-1, 1]) {
-      line(antlers, antler, .041, [[side*.41,.43,0],[side*.54,.64,0],[side*.62,.84,-.015]]);
-      line(antlers, antler, .031, [[side*.54,.64,0],[side*.39,.78,.005]]);
-      line(antlers, antler, .029, [[side*.568,.703,0],[side*.716,.777,-.01]]);
+      oval(antlers, seam, side * .439, .419, .096, .075, .059, .076);
+      line(antlers, antler, .046, [[side * .445,.41,.093],[side * .549,.607,.105],
+        [side * .641,.749,.092],[side * .671,.885,.063]]);
+      line(antlers, antler, .035, [[side * .545,.602,.107],[side * .444,.714,.128],
+        [side * .421,.803,.129]]);
+      line(antlers, antler, .033, [[side * .603,.697,.103],[side * .736,.753,.119],
+        [side * .779,.835,.084]]);
     }
 
-    const scarf = (mat) => {
+    const knitRing = new T.TorusGeometry(1, .17, 10, 32);
+    function scarf(knit, trim) {
       const piece = groupAt(body, 0, 0, 0);
-      oval(piece, mat, 0, 1.326, .035, .465, .097, .365);
-      oval(piece, mat, .207, 1.31, .354, .115, .09, .088);
-      oval(piece, mat, .256, 1.155, .356, .077, .201, .038).rotation.z = .29;
-      oval(piece, wool, .298, 1.001, .36, .061, .022, .04).rotation.z = .29;
-      return piece;
-    };
-    const winterScarf = scarf(red);
-    const casualScarf = scarf(material(0x6a8c94, .9));
+      const collar = new T.Mesh(knitRing, knit);
+      collar.position.set(0, 1.27, .034);
+      collar.rotation.x = Math.PI / 2;
+      collar.scale.set(.433, .349, .65);
+      piece.add(collar);
 
+      const tail = groupAt(piece, .257, 1.207, .408);
+      tail.rotation.z = .24;
+      oval(tail, knit, 0, .008, -.019, .123, .093, .079);
+      oval(tail, knit, 0, -.212, .027, .108, .266, .054);
+      for (const y of [-.322, -.385]) {
+        oval(tail, trim, 0, y, .045, .087, .016, .034);
+      }
+      for (const x of [-.053, 0, .053]) {
+        oval(tail, trim, x, -.444, .030, .018, .046, .022);
+      }
+      return piece;
+    }
+    const winterScarf = scarf(material(0xbe354a, .86), wool);
+    const casualScarf = scarf(material(0x439caa, .88), material(0xbee0dc, .91));
+
+    const frames = material(0xb9cbd5, .37, .30);
+    const shadesFrame = material(0x79778b, .40, .32);
+    const darkLens = material(0x263654, .21, .22);
     const glasses = groupAt(head, 0, 0, 0);
     const shades = groupAt(head, 0, 0, 0);
-    const darkLens = material(0x1d2c3c, .25, .35);
-    const ring = new T.TorusGeometry(1, .1, 8, 24);
+    const lensRim = new T.TorusGeometry(1, .14, 8, 24);
     for (const side of [-1, 1]) {
-      const frame = new T.Mesh(ring, alloy);
-      frame.position.set(side * .163, -.036, .629);
-      frame.scale.set(.133, .102, .138);
-      frame.rotation.y = side * .17;
+      const frame = new T.Mesh(lensRim, frames);
+      frame.position.set(side * .166, -.036, .649);
+      frame.scale.set(.137, .111, .133);
+      frame.rotation.y = side * .16;
       glasses.add(frame);
-      oval(shades, alloy, side * .159, -.036, .616, .144, .093, .032);
-      oval(shades, darkLens, side * .159, -.036, .641, .126, .072, .018);
-      for (const frames of [glasses, shades]) {
-        line(frames, alloy, .016, [[side * .285, -.038, .620],
-          [side * .398, -.039, .523], [side * .477, -.064, .397]]);
+      oval(shades, shadesFrame, side * .166, -.037, .638, .158, .111, .041);
+      oval(shades, darkLens, side * .166, -.037, .666, .138, .093, .028);
+      line(shades, frames, .008, [[side * .254,.017,.687],
+        [side * .234,.037,.692],[side * .202,.044,.691]]);
+      for (const [outfit, mat] of [[glasses, frames], [shades, shadesFrame]]) {
+        line(outfit, mat, .020, [[side * .296, -.028, .637],
+          [side * .422, -.032, .541], [side * .527, -.056, .367]]);
       }
     }
-    for (const frames of [glasses, shades]) oval(frames, alloy, 0, -.019, .646, .07, .018, .013);
+    oval(glasses, frames, 0, -.016, .660, .062, .019, .017);
+    oval(shades, shadesFrame, 0, -.012, .668, .067, .024, .022);
+
     const pilot = groupAt(head, 0, 0, 0);
-    oval(pilot, alloy, 0, .065, .59, .346, .046, .076);
-    oval(pilot, glass, 0, .078, .634, .322, .026, .035);
+    const pilotEdge = material(0x76c0d0, .38, .20);
+    const pilotLens = material(0x2785a9, .18, .16);
+    pilotLens.transparent = true;
+    pilotLens.opacity = .64;
+    pilotLens.depthWrite = false;
+    oval(pilot, pilotLens, 0, -.028, .639, .405, .126, .060);
+    line(pilot, pilotEdge, .017, [[-.391,-.034,.650],[-.310,.062,.676],
+      [0,.101,.674],[.310,.062,.676],[.391,-.034,.650]]);
+    line(pilot, pilotEdge, .013, [[-.391,-.034,.650],[-.292,-.125,.675],
+      [0,-.153,.669],[.292,-.125,.675],[.391,-.034,.650]]);
+    for (const side of [-1, 1]) {
+      line(pilot, pilotEdge, .022, [[side * .382,-.030,.649],
+        [side * .486,-.050,.519],[side * .548,-.064,.369]]);
+      oval(pilot, alloy, side * .387, -.034, .638, .044, .049, .046);
+    }
+
     return { robot, head, wavingArm, eyes, leftEye, rightEye, smile, mouthRing, signal,
       outfits: { glasses, shades, pilot, scarf: casualScarf },
       winter: { hat, antlers, scarf: winterScarf } };

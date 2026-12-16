@@ -1,0 +1,49 @@
+.hush-tour {
+  width:min(820px,calc(100vw - 24px));
+  max-width:none;
+  max-height:calc(100dvh - 24px);
+  box-sizing:border-box;
+  overflow:auto;
+  color:var(--ink);
+  background:var(--panel);
+  border:1px solid var(--line);
+  padding:0;
+  border-radius:18px;
+  box-shadow:0 20px 70px #0008;
+}
+.hush-tour::backdrop { background:#090a0dc4 }
+.hush-tour-head,.hush-tour-actions {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px;
+  padding:12px 16px;
+}
+.hush-tour-head h2 { margin:0; font-size:clamp(16px,3vw,21px) }
+.hush-tour video {
+  display:block;
+  width:100%;
+  aspect-ratio:16/9;
+  max-height:calc(100dvh - 128px);
+  object-fit:contain;
+  background:#0b0c0f;
+}
+.hush-tour button {
+  font:inherit;
+  min-height:40px;
+  padding:6px 12px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  color:var(--ink);
+  background:var(--soft);
+  cursor:pointer;
+}
+.hush-tour button:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.hush-tour .hush-tour-play,.hush-tour .hush-tour-done {
+  background:var(--accent);
+  color:var(--on-accent);
+  font-weight:650;
+}
+.hush-tour-status { color:var(--muted); font-size:13px }
+.hush-tour video::cue { background:#12131ae8; color:#fff }

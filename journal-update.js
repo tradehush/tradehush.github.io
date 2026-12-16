@@ -1070,6 +1070,11 @@
         return {total:values.length?values.reduce((a,b)=>a+b,0):null,partial:values.length!==rows.length};
       }
     });
+    window.TradeHushIntro?.connect(store.me, () => S.loaded && !S.viewing && !S.readOnly, async () => {
+      const { data, error } = await sb.rpc("claim_tradehush_intro");
+      if (error) throw error;
+      return data === true;
+    });
     window.HushChat?.mount(store.me,S.viewing,(days,scope,offset=0)=>{
       if(!S.loaded || S.viewing || S.readOnly || document.body.classList.contains("gated"))return null;
       const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1-offset);

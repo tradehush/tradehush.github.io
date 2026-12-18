@@ -56,6 +56,12 @@
     });
   }
 
+  function showSavedTrade(row, tradeTime) {
+    if (filterRows([row], tradeTime).length === 0) {
+      Object.assign(filter, { query: "", days: "", strategy: "" });
+    }
+  }
+
   function renderFilters(rows) {
     const strategies = new Map(rows.map(row => [strategyKey(row), row.d.title || "—"]));
     const option = (value, label, active) =>
@@ -1031,6 +1037,58 @@
       .replace('data-open="${esc(x.sid)}">${esc(x.d.title', 'data-open="${esc(x.t.demoStrategyId || x.sid)}">${esc(x.d.title');
   }
 
+  function patchJournalSaving(code) {
+    const start = code.indexOf("function tradeEditor(sid, tid, preflight) {");
+    const end = start < 0 ? -1 : code.indexOf("\n}", start);
+    if (end < 0) return code;
+
+    const editor = code.slice(start, end)
+      .replace('const onPaste = e => {', 'let saving = false;\n  const onPaste = e => {\n    if (saving) return;')
+      .replace('const close = () => { phDiscard();', 'const close = () => { if (saving) return; phDiscard();')
+      .replace('m.querySelector("form").addEventListener("submit", e => {\n    e.preventDefault(); read();',
+        'm.querySelector("form").addEventListener("submit", async e => {\n    e.preventDefault(); if (saving) return; read();')
+      .replace('    if (!t.photos.length) delete t.photos;\n', '')
+      .replace('if (i >= 0) doc.trades[i] = t; else doc.trades.push(t);', `const record = clone(t);
+    if (!record.photos.length) delete record.photos;
+    if (i >= 0) doc.trades[i] = record; else doc.trades.push(record);`)
+      .replace('document.removeEventListener("paste", onPaste, true);\n    touch(target, { now: true }); m.remove(); renderSheet();', `if (!existing) {
+      const form = e.currentTarget;
+      const submit = form.querySelector('button[type="submit"]');
+      saving = form.inert = submit.disabled = true;
+      m.setAttribute("aria-busy", "true");
+      const saved = await touch(target, { wait: true });
+      saving = form.inert = submit.disabled = false;
+      m.removeAttribute("aria-busy");
+      if (!saved) {
+        const index = doc.trades.indexOf(record);
+        if (index >= 0) doc.trades.splice(index, 1);
+        renderSheet();
+        submit.focus();
+        return;
+      }
+      const scope = window.TradeHushJournal.isDemo({ t, d: doc }) ? "demo" : "real";
+      if (S.current === "@journal" && window.TradeHushJournal.currentScope() === scope) {
+        window.TradeHushJournal.showSavedTrade({ t, d: S.docs.get(t.demoStrategyId) || doc, sid: target }, tradeTime);
+      }
+    } else touch(target, { now: true });
+    document.removeEventListener("paste", onPaste, true);
+    m.remove(); renderSheet();`);
+    const queue = /(timers\[id\] = setTimeout\(\(\) => flush\(id\), opts\.now \? 0 : 700\);\n  setSave\([^\n]+\);\n  renderList\(\);)/;
+    const saveStatus = /(    setSave\([^\n]+\);)\n  \} catch \(e\) \{\n    dirty\.delete\(id\);/;
+    const flush = code.indexOf('async function flush(id) {');
+    const flushEnd = flush < 0 ? -1 : code.indexOf("\n}", flush);
+    if (!editor.includes('await touch(target, { wait: true })') || !editor.includes('async e =>') ||
+        !editor.includes('const record = clone(t);') || !editor.includes('let saving = false;') ||
+        !queue.test(code) || flushEnd < 0) return code;
+    const writer = code.slice(flush, flushEnd);
+    if (!saveStatus.test(writer)) return code;
+
+    return (code.slice(0, start) + editor + code.slice(end))
+      .replace(writer, writer.replace(saveStatus, '$1\n    return true;\n  } catch (e) {\n    if (ver[id] === v) dirty.delete(id);') + '\n  return false;')
+      .replace('if (top) { top.remove(); return; }', 'if (top) { if (top.getAttribute("aria-busy") !== "true") top.remove(); return; }')
+      .replace(queue, 'if (!opts.wait) $1\n  if (opts.wait) return flush(id);');
+  }
+
   function applyTo(code) {
     code = withoutSubscription(code);
     const preset = /\b(?:var|const|let) LOOK_PRESETS\s*=\s*\{/;
@@ -1076,6 +1134,7 @@
           'if (["emotions", "analysis"].includes(tab)) window.TradeHushJournal.mountTradePicker(sheet, rows, hydrateImages, tradeEditor, photoView, cfg.cur);\n  $&')
         .replace('tab !== "trades" ? "" : `<details class="fold" data-fold="jcfg"', 'tab !== "trades" || scope === "demo" ? "" : `<details class="fold" data-fold="jcfg"')
         .replace('includes(tab) || !statsSince() ?', 'includes(tab) || scope === "demo" || !statsSince() ?')
+        .replace(' — более ранние сделки скрыты, но сохранены.', ' — новые записи учитываются и за прошлые даты.')
         .replace("fPct(st.pct), sgn(st.pct)", 'scope === "demo" || !rows.some(row => row.pct != null) ? "—" : fPct(st.pct), sgn(st.pct)')
         .replace("st.balance != null ?", "st.balance != null && !journalUi.hasFilters() ?")
         .replace("st.dd ? ", 'scope === "demo" || !rows.some(row => row.pct != null) ? "—" : st.dd ? ')
@@ -1088,6 +1147,10 @@
         '  return window.TradeHushJournal.sourceRows(allTrades(), scope).map(x => {',
       ].join("\n"))
         .replace('else if (r != null) pct = r * riskPct;', 'else if (scope !== "demo" && r != null) pct = r * riskPct;')
+        .replace('const inStats = t => !statsSince() || tradeTime(t) >= statsSince();', `const inStats = t => {
+  const since = statsSince();
+  return !since || tradeTime(t) >= since || (!t.extId && !t.source && t.at >= since);
+};`)
         .replace('if (inStats(t)) out.push({ t, d, sid });', 'if (window.TradeHushJournal.isDemo({ t, d }) || inStats(t)) out.push({ t, d, sid });')
         .replace('const rows = journalRows(), i = rows.findIndex(x => x.t.id === tid);', 'const demo = tid && journalRows("demo").some(x => x.t.id === tid);\n  const rows = journalRows(demo ? "demo" : "real"), i = rows.findIndex(x => x.t.id === tid);')
         .replace('const jrows = journalRows();', 'const jrows = journalRows(window.TradeHushJournal.isDemo({ t: existing, d }) ? "demo" : "real");')
@@ -1211,7 +1274,8 @@
           open: (sid, id) => tradeEditor(sid, id)
         });
       }`);
-    return patchMusic(patchRoutes(patchSpotDemo(patchDemoStartup(patchManualDemoTrades(updated)))));
+    updated = patchJournalSaving(patchManualDemoTrades(updated));
+    return patchMusic(patchRoutes(patchSpotDemo(patchDemoStartup(updated))));
   }
 
   function emptyJournalText() {
@@ -1220,7 +1284,7 @@
 
   window.TradeHushJournal = {
     redBlack, renderTradePicker, mountTradePicker, guardPhotoUploads, applyTo,
-    filterRows, sourceRows, currentScope, chartScope, isDemo, renderFilters,
+    filterRows, sourceRows, currentScope, chartScope, isDemo, renderFilters, showSavedTrade,
     mountFilters, summaryHeading, emptyJournalText, mountNavigation, hasFilters, bindWheel, showWheel, demoStatus, demoChartNote, showChartError, openTradingView, demoMarketRequest,
   };
 })();

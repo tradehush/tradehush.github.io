@@ -36,6 +36,7 @@
   const hasFilters = () => Boolean(filter.query.trim() || filter.days || filter.strategy);
   const isDemo = ({ t, d }) => t?.source === "demo" || Boolean(d?.demoBox);
   const sourceRows = (rows, scope) => rows.filter(row => isDemo(row) === (scope === "demo"));
+  const strategyKey = ({ t, sid }) => t.demoStrategyId || sid;
   const currentScope = () => filter.scope;
   const chartScope = (demoRows, selectedId) => selectedId && demoRows.some(({ t }) => t.id === selectedId) ? "demo" : "real";
   const normalize = value => String(value ?? "").toLowerCase().replace(/[-/\s_]+/g, "");
@@ -46,16 +47,17 @@
     const from = new Date(now);
     from.setHours(0, 0, 0, 0);
     from.setDate(from.getDate() - Number(filter.days) + 1);
-    return rows.filter(({ t, d, sid }) => {
+    return rows.filter(row => {
+      const { t, d } = row;
       const match = [normalize(t.sym), normalize(d.title)];
-      return (!filter.strategy || sid === filter.strategy) &&
+      return (!filter.strategy || strategyKey(row) === filter.strategy) &&
         (!filter.days || tradeTime(t, "out") >= +from) &&
         terms.every(term => match.some(value => value.includes(term)));
     });
   }
 
   function renderFilters(rows) {
-    const strategies = new Map(rows.map(({ sid, d }) => [sid, d.title || "—"]));
+    const strategies = new Map(rows.map(row => [strategyKey(row), row.d.title || "—"]));
     const option = (value, label, active) =>
       `<option value="${escapeHtml(value)}"${value === active ? " selected" : ""}>${escapeHtml(label)}</option>`;
     return `<div class="journal-controls" data-journal-controls>
@@ -965,6 +967,70 @@
           JSON.stringify(en ? " · administrator" : " · администратор") + ' : who);');
   }
 
+  function patchManualDemoTrades(code) {
+    const start = code.indexOf("function tradeEditor(sid, tid, preflight) {");
+    const end = start < 0 ? -1 : code.indexOf("\n}", start);
+    if (end < 0 || !code.includes('function journalRows(scope = "real")')) return code;
+
+    const editor = code.slice(start, end);
+    const demoTitle = JSON.stringify(en ? "Demo trading" : "Демо-торговля");
+    const demoLabel = en ? "Demo account" : "Демо-счёт";
+    const noStrategy = en ? "No strategy" : "Без стратегии";
+    const changes = [
+      ['  t.emo = Object.assign(', `  const demo = existing ? window.TradeHushJournal.isDemo({ t, d }) :
+    S.current === "@journal" && !["trade", "chart"].includes(S.jtab) && window.TradeHushJournal.currentScope() === "demo";
+  const demoBalance = demo ? num(existing ? t.demoBalanceBefore : demoSt().bal) : NaN;
+  if (demo) t.source = "demo";
+  const strategyId = demo && existing ? t.demoStrategyId : sid;
+  t.emo = Object.assign(`],
+      ['const strategies = sorted().map', 'const strategies = sorted().filter(([id, strategy]) => !strategy.demoBox || (!demo && existing && id === sid)).map'],
+      ['<span class="eyebrow">${existing ?', `<span class="eyebrow">\${demo ? "${demoLabel} · " : ""}\${existing ?`],
+      ['id === sid ? "selected" : ""', 'id === strategyId ? "selected" : ""'],
+      [/\$\{!strategies\.length \? "selected" : ""\}>([^<]*)<\/option>/,
+        (_, label) => `\${!strategies.length || (demo && !strategies.some(([id]) => id === strategyId)) ? "selected" : ""}>\${demo ? "${noStrategy}" : ${JSON.stringify(label)}}</option>`],
+      ['dep = num(balanceAt(t.id))', 'dep = demo ? demoBalance : num(balanceAt(t.id))'],
+      ['esc(cfg.cur)', 'esc(demo ? "USD" : cfg.cur)'],
+      ['(r != null ? r * riskPct : null)', '(!demo && r != null ? r * riskPct : null)'],
+      ['window.TradeHushJournal.isDemo({ t: existing, d }) ? "demo" : "real"', 'demo ? "demo" : "real"'],
+      ['ruleCheck(t, jrows)', 'ruleCheck(t, jrows, demo ? { balance: demoBalance } : undefined)'],
+      ['    if (target === "__new") {', `    if (demo) {
+      if (target === "__new") delete t.demoStrategyId;
+      else t.demoStrategyId = target;
+      if (!existing && Number.isFinite(demoBalance) && demoBalance > 0) t.demoBalanceBefore = demoBalance;
+      if (existing) target = sid;
+      else {
+        let box = [...S.docs].find(([, strategy]) => strategy.demoBox);
+        if (!box) {
+          const doc = blank();
+          Object.assign(doc, { title: ${demoTitle}, status: "test", demoBox: true });
+          box = [uid(), doc];
+          S.docs.set(...box);
+        }
+        target = box[0];
+      }
+    } else if (target === "__new") {`],
+      ['setTimeout(lossAlert, 500);', 'if (!demo) setTimeout(lossAlert, 500);'],
+    ];
+    let updated = editor;
+    for (const [needle, replacement] of changes) {
+      const next = updated.replace(needle, typeof replacement === "function" ? replacement : () => replacement);
+      if (next === updated) {
+        console.warn("TradeHush: manual demo trades could not be enabled.");
+        return code;
+      }
+      updated = next;
+    }
+    updated = updated.replace('const originalStrategy = val("__sid").value === sid;',
+      'const originalStrategy = val("__sid").value === strategyId;');
+    return (code.slice(0, start) + updated + code.slice(end))
+      .replace('const e = num(t.entry), s = num(t.stop), dep = num(jcfg().deposit);',
+        'const e = num(t.entry), s = num(t.stop), dep = num(extra.balance ?? jcfg().deposit);')
+      .replace('const row = { ...x, r, pnl, rr, pct, bal, riskPct };', `if (scope === "demo" && x.t.demoBalanceBefore > 0 && Number.isFinite(pnl)) pct = pnl / x.t.demoBalanceBefore * 100;
+    const strategy = scope === "demo" && x.t.demoStrategyId && S.docs.get(x.t.demoStrategyId);
+    const row = { ...x, d: strategy || x.d, r, pnl, rr, pct, bal, riskPct };`)
+      .replace('data-open="${esc(x.sid)}">${esc(x.d.title', 'data-open="${esc(x.t.demoStrategyId || x.sid)}">${esc(x.d.title');
+  }
+
   function applyTo(code) {
     code = withoutSubscription(code);
     const preset = /\b(?:var|const|let) LOOK_PRESETS\s*=\s*\{/;
@@ -1145,7 +1211,7 @@
           open: (sid, id) => tradeEditor(sid, id)
         });
       }`);
-    return patchMusic(patchRoutes(patchSpotDemo(patchDemoStartup(updated))));
+    return patchMusic(patchRoutes(patchSpotDemo(patchDemoStartup(patchManualDemoTrades(updated)))));
   }
 
   function emptyJournalText() {
